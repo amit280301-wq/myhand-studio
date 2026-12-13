@@ -78,8 +78,9 @@ class MathLayout {
     }
   }
 
-  #glyph(char: string, style: Style): MathBox {
-    const glyph = this.#options.shaper.write([char], this.#rng, this.#hand, style.size / this.#options.size);
+  /** Formulas read from left to right, so commas are English ones, also in Hebrew words inside them. */
+  #glyph(char: string, style: Style, mirrored: string | null = null): MathBox {
+    const glyph = this.#options.shaper.write(char, this.#rng, this.#hand, { size: style.size / this.#options.size, mirrored });
     const { variant, scale, advance } = glyph;
     return {
       width: advance,
@@ -101,7 +102,7 @@ class MathLayout {
       const char = source[i]!;
       if (/\s/.test(char)) return [emptyBox(TEXT_SPACE * style.size)];
       if (/\p{Cf}/u.test(char)) return [];
-      return [this.#glyph((bidi && mirroredAt(bidi, i, char)) ?? char, style)];
+      return [this.#glyph(char, style, bidi && mirroredAt(bidi, i, char))];
     });
     const edge = (spaces: string): MathBox => emptyBox(spaces === "" ? 0 : TEXT_SPACE * style.size);
     return sideBySide([edge(before), ...boxes, edge(after)]);

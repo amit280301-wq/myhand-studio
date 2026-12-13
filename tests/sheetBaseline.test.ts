@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { correctSheetBaseline } from "../src/core/handwriting/extract/sheetBaseline";
+import { anchorMarks, correctSheetBaseline } from "../src/core/handwriting/extract/sheetBaseline";
 import { buildVariant } from "../src/core/handwriting/normalize";
 import type { GlyphVariant } from "../src/core/handwriting/types";
 
@@ -62,5 +62,43 @@ describe("correctSheetBaseline", () => {
     const few = [...letters.slice(0, 7), ...[..."abcdefghij"].map((char) => glyph(char, -1.2, -0.2))];
     expect(correctSheetBaseline(few)).toEqual(few);
     expect(correctSheetBaseline([])).toEqual([]);
+  });
+});
+
+describe("sheets without Hebrew letters or digits", () => {
+  const height = ({ variant: { box } }: { variant: GlyphVariant }): number => box.maxY - box.minY;
+
+  it.each([
+    ["latin-lower", "acemnorsuvwxz", "g"],
+    ["latin-upper", "ABCDEFGHIK", "Q"],
+    ["greek", "αεικλνοπστυω", "φ"],
+    ["math", "+×±≤≥≠∑∏∀∃", "∫"],
+    ["punctuation", "!?()/\\|#%&@", "$"],
+  ])("moves %s to the baseline without resizing", (_, sitting, other) => {
+    // Small writing: a sheet of letters would be enlarged.
+    const sheet = [...[...sitting].map((char, i) => glyph(char, -0.7, -0.15 + (BOUNCE[i % 9] ?? 0))), glyph(other, -0.7, 0.4)];
+    const result = correctSheetBaseline(sheet);
+    const shifts = result.map((g, i) => g.variant.box.maxY - sheet[i]!.variant.box.maxY);
+    for (const shift of shifts) expect(shift).toBeCloseTo(shifts[0]!, 3);
+    expect(shifts[0]).toBeGreaterThan(0.1);
+    expect(shifts[0]).toBeLessThan(0.2);
+    result.forEach((g, i) => expect(height(g)).toBeCloseTo(height(sheet[i]!), 3));
+  });
+
+  it("puts full stops on the baseline and comma tails just below, keeping size and variation", () => {
+    const bounce = [-0.03, 0, 0.02];
+    const marks = [[".", -0.04, 0], [":", -0.6, 0], [",", -0.32, 0.12], [";", -0.7, 0.12]] as const;
+    const sheet = marks.flatMap(([char, top], k) => bounce.map((d) => glyph(char, top - 0.1 * (k + 1) + d, -0.1 * (k + 1) + d)));
+    for (const result of [correctSheetBaseline(sheet), anchorMarks(sheet)]) {
+      result.forEach((g, i) => {
+        expect(g.variant.box.maxY).toBeCloseTo(marks[Math.floor(i / 3)]![2] + bounce[i % 3]!, 3);
+        expect(height(g)).toBeCloseTo(height(sheet[i]!), 3);
+      });
+    }
+  });
+
+  it("leaves apostrophes above the line", () => {
+    const [mark] = anchorMarks([glyph("'", -1.1, -0.7)]);
+    expect(mark!.variant.box.maxY).toBeCloseTo(-0.7, 3);
   });
 });

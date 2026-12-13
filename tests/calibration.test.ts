@@ -3,6 +3,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   CODE_BOXES, MARK_CENTERS, SHEET_LAYOUT_VERSION, SHEET_PAGES, decodePageCode, encodePageCode, pagesForGroups,
+  type SheetCell,
 } from "../src/core/handwriting/calibration/layout";
 import { createCalibrationPdf } from "../src/core/handwriting/calibration/pdf";
 import { ALL_CHARS, CHAR_GROUPS } from "../src/core/handwriting/charset";
@@ -10,7 +11,7 @@ import type { RgbaImage } from "../src/core/handwriting/extract/bitmap";
 import { extractSheet, type ExtractedGlyph } from "../src/core/handwriting/extract/extractSheet";
 import { correctSheetBaseline } from "../src/core/handwriting/extract/sheetBaseline";
 import { joinSegments } from "../src/core/handwriting/extract/vector";
-import { TARGET_VARIANTS, type GlyphVariant } from "../src/core/handwriting/types";
+import { TARGET_VARIANTS, type GlyphVariant, type Stroke } from "../src/core/handwriting/types";
 import { applyHomography, homographyFrom } from "../src/core/geometry/homography";
 import type { XY } from "../src/core/geometry/spline";
 import { A4 } from "../src/core/types";
@@ -114,6 +115,29 @@ describe("extraction from a picture", () => {
     const pdf = await createCalibrationPdf({ groups: ["latin-lower"], guides: true, date: DATE });
     const result = extractSheet({ image: await renderPdf(pdf, 2.5), idPrefix: "t" });
     expect(result.ok && result.glyphs).toEqual([]);
+  });
+
+  it("keeps the smallest dots and commas of a fine pen, at their size and on the baseline", async () => {
+    // Every full stop is a single touch of the pen.
+    const write = (cell: SheetCell): Stroke[] => {
+      const strokes = cellStrokes(cell);
+      return cell.char === "." ? [strokes[0]!.slice(0, 1)] : strokes;
+    };
+    const fine = await renderPdf(await filledSheetPdf("punctuation", write, 0.6), 5);
+    const result = extractSheet({ image: fine, idPrefix: "t" });
+    if (!result.ok) throw new Error(result.reason);
+    const boxes = (char: string) => result.glyphs.filter((g) => g.char === char).map((g) => g.variant.box);
+    for (const char of ".,:;'") expect(boxes(char), char).toHaveLength(TARGET_VARIANTS);
+    for (const { minX, maxX, minY, maxY } of boxes(".")) {
+      expect(Math.max(maxX - minX, maxY - minY)).toBeLessThan(0.1);
+      expect(Math.abs(maxY)).toBeLessThan(0.1);
+    }
+    for (const { variant, char } of result.glyphs) if (":;".includes(char)) expect(variant.strokes.length).toBeGreaterThanOrEqual(2);
+    for (const { minY, maxY } of boxes(",")) {
+      expect(maxY - minY).toBeLessThan(0.5);
+      expect(maxY).toBeGreaterThan(0);
+      expect(maxY).toBeLessThan(0.25);
+    }
   });
 
   it("asks which page it is when the marks are missing, and then uses the whole image", () => {

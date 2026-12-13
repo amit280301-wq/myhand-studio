@@ -14,6 +14,9 @@ const RESOLUTION = 5;
 const INSET = 1.6;
 /** Specks smaller than this (square points) are noise. */
 const MIN_INK_AREA = 0.35;
+/** Characters with dots that a fine pen can make smaller than that. */
+const DOTTED = new Set(".,:;!?'\"·÷%°ij");
+const MIN_DOT_AREA = 0.12;
 const SAMPLE_SPACING = 0.7;
 const SAMPLE_MS = 8;
 
@@ -44,7 +47,7 @@ export function strokesFromRaster(gray: GrayImage, toImage: Homography, cell: Sh
     .sort((a, b) => a[0]![1] - b[0]![1]);
 }
 
-function cutOut(gray: GrayImage, toImage: Homography, { box }: SheetCell, originX: number, originY: number): Bitmap {
+function cutOut(gray: GrayImage, toImage: Homography, { box, char }: SheetCell, originX: number, originY: number): Bitmap {
   const width = Math.floor((box.maxX - INSET - originX) * RESOLUTION);
   const height = Math.floor((box.maxY - INSET - originY) * RESOLUTION);
   const bitmap: Bitmap = { width, height, data: new Uint8Array(width * height) };
@@ -55,8 +58,9 @@ function cutOut(gray: GrayImage, toImage: Homography, { box }: SheetCell, origin
       if (sampleGray(gray, ix, iy) < INK_THRESHOLD) bitmap.data[y * width + x] = 1;
     }
   }
+  const minArea = DOTTED.has(char) ? MIN_DOT_AREA : MIN_INK_AREA;
   for (const { pixels } of components(bitmap)) {
-    if (pixels.length < MIN_INK_AREA * RESOLUTION ** 2) for (const i of pixels) bitmap.data[i] = 0;
+    if (pixels.length < minArea * RESOLUTION ** 2) for (const i of pixels) bitmap.data[i] = 0;
   }
   return bitmap;
 }

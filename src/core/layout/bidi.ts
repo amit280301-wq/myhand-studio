@@ -1,4 +1,5 @@
 import bidiFactory, { type EmbeddingLevels } from "bidi-js";
+import type { Direction } from "../handwriting/orientation";
 
 const bidi = bidiFactory();
 
@@ -129,9 +130,12 @@ export function resolveBidi(paragraph: string): BidiText {
   return { text, levels: bidi.getEmbeddingLevels(text, "rtl") };
 }
 
+/** The direction of the text that the character at `index` belongs to. */
+export const directionAt = ({ levels }: BidiText, index: number): Direction => (levels.levels[index]! % 2 === 1 ? "rtl" : "ltr");
+
 /** The mirror image of `char` (e.g. of a bracket) if it is in right-to-left text. */
-export function mirroredAt({ levels }: BidiText, index: number, char: string): string | null {
-  return levels.levels[index]! % 2 === 1 ? bidi.getMirroredCharacter(char) : null;
+export function mirroredAt(bidiText: BidiText, index: number, char: string): string | null {
+  return directionAt(bidiText, index) === "rtl" ? bidi.getMirroredCharacter(char) : null;
 }
 
 /** Indices of one line, `start` to `end` (exclusive), from left to right on the page. */

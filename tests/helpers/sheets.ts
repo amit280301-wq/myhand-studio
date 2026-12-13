@@ -25,16 +25,18 @@ export function cellStrokes({ char, attempt, box, guides }: SheetCell): Stroke[]
   );
 }
 
-/** A calibration sheet of one single-page group, filled in with the demo handwriting. */
-export async function filledSheetPdf(groupId: CharGroupId): Promise<Uint8Array> {
+/** A calibration sheet of one single-page group, filled in with the demo handwriting. `penWidth` is in points. */
+export async function filledSheetPdf(
+  groupId: CharGroupId, write: (cell: SheetCell) => Stroke[] = cellStrokes, penWidth = DEFAULT_PEN_WIDTH * 15,
+): Promise<Uint8Array> {
   const doc = await PDFDocument.load(await createCalibrationPdf({ groups: [groupId], guides: true, date: DATE }));
-  const strokes = pagesForGroups([groupId])[0]!.cells.flatMap(cellStrokes);
+  const strokes = pagesForGroups([groupId])[0]!.cells.flatMap(write);
   drawFlatStrokes(
     doc.getPage(0),
     strokes.map((stroke, i) => ({
       points: stroke.map(([x, y, p]) => [x, y, p] as const),
       color: [0.08, 0.2, 0.7],
-      width: DEFAULT_PEN_WIDTH * 15,
+      width: penWidth,
       wordId: 0,
       glyphId: i,
     })),

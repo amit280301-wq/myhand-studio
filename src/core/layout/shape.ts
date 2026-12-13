@@ -1,12 +1,13 @@
 import { canonicalChar } from "../handwriting/charset";
 import { demoGlyphs } from "../handwriting/demo/demoProfile";
+import { mirrorVariant, orientVariant, type Direction } from "../handwriting/orientation";
 import { VariantSelector } from "../handwriting/selector";
 import type { GlyphVariant, HandwritingProfile } from "../handwriting/types";
 import { shrinkToFit, type MathBox } from "../math/box";
 import { layoutMath, penFactor } from "../math/layout";
 import { parseMath, unknownCommands } from "../math/parser";
 import { createRng, hashString, type Rng } from "../random/prng";
-import { MATH_CHAR, findWords, mirroredAt, type BidiText } from "./bidi";
+import { MATH_CHAR, directionAt, findWords, mirroredAt, type BidiText } from "./bidi";
 import type { Paragraph } from "./inlineMath";
 import { lineage } from "./itemId";
 import type { LayoutOptions } from "./options";
@@ -16,6 +17,10 @@ export interface WrittenGlyph {
   char: string;
   /** Null when neither the profile nor the starter handwriting can write this character. */
   variant: GlyphVariant | null;
+  /** Direction of the text around it. */
+  direction: Direction;
+  /** The profile lacks the mirror image that belongs here, so `char` itself is drawn flipped. */
+  flipped: boolean;
   /** Points per glyph unit. */
   scale: number;
   /** Horizontal shear and rotation, in radians. */
@@ -51,6 +56,14 @@ export interface Hand {
   dy: number;
   pen: number;
   opacity: number;
+}
+
+export interface WriteOptions {
+  /** Relative to the normal text. */
+  size?: number;
+  direction?: Direction;
+  /** The character to write instead in right-to-left text, e.g. the opposite bracket. */
+  mirrored?: string | null;
 }
 
 /** Glyph units. */
@@ -119,7 +132,7 @@ export class Shaper {
   #chosen(glyph: WrittenGlyph, id: string): WrittenGlyph {
     const wanted = this.#options.edits[id]?.variant;
     const variant = wanted === undefined ? undefined : this.#profile.glyphs[glyph.char]?.find((v) => v.id === wanted);
-    return variant ? { ...glyph, variant } : glyph;
+    return variant ? { ...glyph, variant: placed(glyph, variant) } : glyph;
   }
 
   #math(source: string, key: string, display: boolean, rowPitch: number | null): MathBox {
@@ -156,7 +169,8 @@ export class Shaper {
         pieces.push({ ...at, id, kind: "space", advance });
       } else {
         const glyphId = `${id}/c${at.index - start}`;
-        const glyph = this.#chosen(this.write(charCandidates(bidi, at.index, raw), rng, hand), glyphId);
+        const facing = { direction: directionAt(bidi, at.index), mirrored: mirroredAt(bidi, at.index, raw) };
+        const glyph = this.#chosen(this.write(raw, rng, hand, facing), glyphId);
         pieces.push({ ...at, id: glyphId, kind: "glyph", glyph, advance: glyph.advance });
       }
     }
@@ -174,15 +188,16 @@ export class Shaper {
     };
   }
 
-  /** Writes the first of `candidates` that the profile has, or else the starter handwriting. `size` is relative to the normal text. */
-  write(candidates: readonly string[], rng: Rng, hand: Hand, size = 1): WrittenGlyph {
+  /** Writes `raw`, or its mirror image, with the profile or else the starter handwriting. */
+  write(raw: string, rng: Rng, hand: Hand, { size = 1, direction = "ltr", mirrored = null }: WriteOptions = {}): WrittenGlyph {
     const { variation, glyphSize, penWidth } = this.#options;
-    const { char, variant } = this.#choose(candidates);
+    const { char, variant } = this.#choose(mirrored === null ? [raw] : [mirrored, raw]);
+    const place = { char, direction, flipped: mirrored !== null && char !== canonicalChar(mirrored) };
     const base = glyphSize * size;
     const scale = base * clamp(1 + hand.size + rng.gaussian(0.035 * variation.size), 0.75, 1.25);
     return {
-      char,
-      variant,
+      ...place,
+      variant: variant && placed(place, variant),
       scale,
       slant: clamp(hand.slant + rng.gaussian(0.025 * variation.slant), -0.3, 0.3),
       rotation: clamp(rng.gaussian(0.018 * variation.slant), -0.12, 0.12),
@@ -216,11 +231,9 @@ export class Shaper {
   }
 }
 
-/** A bracket in right-to-left text is written as its mirror image. */
-function charCandidates(bidi: BidiText, index: number, raw: string): string[] {
-  const mirrored = mirroredAt(bidi, index, raw);
-  return mirrored === null ? [raw] : [mirrored, raw];
-}
+/** Turns a stored variant the way it has to face in the text. */
+const placed = ({ char, direction, flipped }: Pick<WrittenGlyph, "char" | "direction" | "flipped">, variant: GlyphVariant): GlyphVariant =>
+  flipped ? mirrorVariant(variant) : orientVariant(char, variant, direction);
 
 const count = (counts: Map<string, number>, key: string): void => void counts.set(key, (counts.get(key) ?? 0) + 1);
 
