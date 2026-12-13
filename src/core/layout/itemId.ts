@@ -1,21 +1,33 @@
 /**
  * Scene items have ids that say where they come from, so that edits find them again after
- * every layout: "b3/w2/c0" is a character of word 2 in block 3. Page breaks are not counted as blocks.
+ * every layout: "q1/b3/w2/c0" is a character of word 2 in block 3 of question q1's answer, and "q1/image" is
+ * the picture of that question. Page breaks are not counted as blocks. Text without questions has no "q1/".
  *
- * b = block, L = word of a section label, w = word, m = formula, c = character, p = part of a formula.
+ * q = question, b = block, L = word of a section label, w = word, m = formula, c = character, p = part of a formula.
  * Anything else, such as a marker stroke or a page number, cannot be selected.
  */
-export const QUESTION_ID = "question";
+export const imageId = (question: string): string => `${question}/image`;
+
+/** The question that old documents, which had only one, were turned into. */
+export const FIRST_QUESTION = "q1";
+
+/** The question an item belongs to. */
+export const questionOf = (id: string): string | null => /^(q\d+)\//.exec(id)?.[1] ?? null;
+
+/** The id without its question. */
+export const withinQuestion = (id: string): string => id.replace(/^q\d+\//, "");
+
+/** Names the random stream of an item. The first question has none of its own, so old documents keep their writing. */
+export const randomKey = (id: string): string => (questionOf(id) === FIRST_QUESTION ? withinQuestion(id) : id);
 
 export type ItemKind = "image" | "paragraph" | "word" | "math" | "glyph";
 
-const KINDS: Readonly<Record<string, ItemKind>> = { b: "paragraph", L: "word", w: "word", m: "math", c: "glyph", p: "glyph" };
-const EDITABLE = /^(?:question|b\d+(?:\/[Lw]\d+)?(?:\/c\d+|(?:\/m\d+(?:\/p\d+)?))?)$/;
+const KINDS: Readonly<Record<string, ItemKind>> = { i: "image", b: "paragraph", L: "word", w: "word", m: "math", c: "glyph", p: "glyph" };
+const EDITABLE = /^(?:q\d+\/image|(?:q\d+\/)?b\d+(?:\/[Lw]\d+)?(?:\/c\d+|(?:\/m\d+(?:\/p\d+)?))?)$/;
 
 export const isEditableId = (id: string): boolean => EDITABLE.test(id);
 
 export function itemKind(id: string): ItemKind | null {
-  if (id === QUESTION_ID) return "image";
   return isEditableId(id) ? KINDS[id[id.lastIndexOf("/") + 1]!]! : null;
 }
 
@@ -28,7 +40,7 @@ export function lineage(id: string): string[] {
 }
 
 /** Whether this is the "א." of a section. */
-export const isLabel = (id: string): boolean => /^b\d+\/L\d+$/.test(id);
+export const isLabel = (id: string): boolean => /^(?:q\d+\/)?b\d+\/L\d+$/.test(id);
 
 /** What can be selected at an item, outermost first. A formula on its own lines is its whole block. */
 export function selectableLevels(id: string): string[] {

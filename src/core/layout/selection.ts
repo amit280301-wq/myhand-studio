@@ -2,7 +2,7 @@ import { growBox, itemBox, unionBox } from "../geometry/sceneBox";
 import type { HandwritingProfile } from "../handwriting/types";
 import type { Box } from "../types";
 import { patchEdit, type Edits } from "./edits";
-import { QUESTION_ID, isWithin, itemKind } from "./itemId";
+import { isWithin, itemKind, withinQuestion } from "./itemId";
 import { DRAWN, type GlyphItem, type Scene, type ScenePage, type SceneItem } from "./scene";
 
 /** How far from an item, in points, a click still hits it. */
@@ -47,7 +47,7 @@ export function selectionText(scene: Scene, id: string): string {
 
 /** "b3/w2/m1/p4" is part 4 at place 1 of word "b3/w2"; a label comes before the words, as L sorts before w. */
 function place(id: string): { word: string; at: number } {
-  const [block, word = "", ...rest] = id.split("/");
+  const [block, word = "", ...rest] = withinQuestion(id).split("/");
   const [at = 0, part = 0] = rest.map((step) => Number(step.slice(1)));
   return { word: `${block}/${word}`, at: at * 1000 + part };
 }
@@ -60,7 +60,7 @@ const swappable = (scene: Scene, profile: HandwritingProfile, id: string): Glyph
 
 /** Whether some character of the item can be written in another way. */
 export const canSwapVariant = (scene: Scene, profile: HandwritingProfile, id: string): boolean =>
-  id !== QUESTION_ID && swappable(scene, profile, id).length > 0;
+  swappable(scene, profile, id).length > 0;
 
 /** Gives every character of the item its next variant. */
 export const swapVariants = (edits: Edits, scene: Scene, profile: HandwritingProfile, id: string): Edits =>

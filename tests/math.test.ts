@@ -304,3 +304,67 @@ describe("the sample document", () => {
     await task.destroy();
   });
 });
+
+describe("\\boxed", () => {
+  const RESULT = "\\pi^* = \\left(\\frac{6}{17}, \\frac{8}{17}, \\frac{3}{17}\\right)";
+  type Edges = { minX: number; maxX: number; minY: number; maxY: number };
+  const edges = (list: readonly GlyphItem[]): Edges => {
+    const points = list.flatMap(({ strokes, transform: [a, b, c, d, e, f] }) => strokes.flat().map(([px, py]) => [a * px + c * py + e, b * px + d * py + f] as const));
+    const [xs, ys] = [points.map(([px]) => px), points.map(([, py]) => py)];
+    return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+  };
+  const split = (scene: Scene): { frames: GlyphItem[]; rest: GlyphItem[] } => ({
+    frames: glyphs(scene).filter(({ char }) => char === "boxed"),
+    rest: glyphs(scene).filter(({ char }) => char !== "boxed"),
+  });
+
+  it("is parsed like a group, also when it is incomplete", () => {
+    expect(parseMath("\\boxed{x}")).toMatchObject({ kind: "boxed", body: { body: [{ char: "x" }] } });
+    expect(parseMath("a \\Rightarrow \\boxed{b}^2")).toMatchObject({ body: [{}, {}, { kind: "scripts", base: { kind: "boxed" } }] });
+    expect(parseMath("\\boxed{x")).toMatchObject({ kind: "boxed" });
+    expect(parseMath("\\boxed")).toMatchObject({ kind: "boxed", body: { body: [] } });
+    expect(unknownCommands(parseMath("\\boxed{\\foo}"))).toEqual(["\\foo"]);
+  });
+
+  it.each([["display", `$$\\boxed{${RESULT}}$$`], ["inline in Hebrew", `לכן קיבלנו $\\boxed{${RESULT}}$ כנדרש`]])("leaves room around the content: %s", (_, text) => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { frames, rest } = split(write(text, { seed, variation: uniformVariation(1) }));
+      expect(frames).toHaveLength(1);
+      const owner = frames[0]!.id.slice(0, frames[0]!.id.lastIndexOf("/"));
+      const [frame, inside] = [edges(frames), edges(rest.filter(({ id }) => id.startsWith(owner)))];
+      const least = 0.2 * DEFAULT_OPTIONS.glyphSize;
+      expect(inside.minX - frame.minX).toBeGreaterThan(least);
+      expect(frame.maxX - inside.maxX).toBeGreaterThan(least);
+      expect(inside.minY - frame.minY).toBeGreaterThan(least);
+      expect(frame.maxY - inside.maxY).toBeGreaterThan(least);
+      // The words beside it stay outside.
+      for (const g of rest.filter(({ id }) => !id.startsWith(owner))) {
+        const { minX, maxX } = edges([g]);
+        expect(maxX < frame.minX || minX > frame.maxX).toBe(true);
+      }
+    }
+  });
+
+  it("keeps the lines above and below out of the rectangle", () => {
+    const { frames, rest } = split(write("שורה\nלכן $\\boxed{\\frac{a}{b}}$ כאן\nשורה"));
+    const frame = edges(frames);
+    expect(edges(rest.filter(({ id }) => id.startsWith("b0"))).maxY).toBeLessThan(frame.minY);
+    expect(edges(rest.filter(({ id }) => id.startsWith("b2"))).minY).toBeGreaterThan(frame.maxY);
+  });
+
+  it("draws a rectangle by hand: two strokes that pass the corners, different for every seed", () => {
+    const draw = (seed: number) => split(write("$$\\boxed{x+y+z}$$", { seed, variation: uniformVariation(1) })).frames[0]!;
+    const { strokes, variantId } = draw(3);
+    expect(variantId).toBe(DRAWN);
+    expect(strokes).toHaveLength(2);
+    const [down, across] = strokes as [GlyphItem["strokes"][number], GlyphItem["strokes"][number]];
+    // One starts above the top edge and ends past the right edge, the other starts left of the left edge and ends below the bottom.
+    expect(down[0]![1]).toBeLessThan(across[0]![1]);
+    expect(across[0]![0]).toBeLessThan(down[0]![0]);
+    expect(down.at(-1)![0]).toBeGreaterThan(across.at(-1)![0]);
+    expect(across.at(-1)![1]).toBeGreaterThan(down.at(-1)![1]);
+    expect(new Set(across.map(([, , pressure]) => pressure.toFixed(3))).size).toBeGreaterThan(5);
+    expect(draw(3)).toEqual(draw(3));
+    expect(draw(4).strokes).not.toEqual(strokes);
+  });
+});

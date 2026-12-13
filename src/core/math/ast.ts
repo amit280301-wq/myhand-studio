@@ -15,6 +15,8 @@ export type MathNode =
   | { kind: "row"; body: MathNode[] }
   | { kind: "frac"; num: MathNode; den: MathNode }
   | { kind: "sqrt"; body: MathNode; index: MathNode | null }
+  /** `\boxed{...}`: a rectangle around a result. */
+  | { kind: "boxed"; body: MathNode }
   | { kind: "scripts"; base: MathNode; sup: MathNode | null; sub: MathNode | null }
   /** Delimiters that grow with what is between them. */
   | { kind: "fence"; left: Delimiter; right: Delimiter; body: MathNode }

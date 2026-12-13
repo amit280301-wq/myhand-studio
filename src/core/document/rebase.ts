@@ -2,15 +2,18 @@ import { findWords, MATH_CHAR } from "../layout/bidi";
 import { parseBlocks, type Block } from "../layout/blocks";
 import type { Edits, ItemEdit } from "../layout/edits";
 import { parseParagraph } from "../layout/inlineMath";
-import { QUESTION_ID } from "../layout/itemId";
-import type { StudioDocument } from "./document";
+import { imageId, isWithin, withinQuestion } from "../layout/itemId";
 
-/** Changes the text. Edits made in the studio stay with the words they were made on. */
-export const withText = (document: StudioDocument, text: string): StudioDocument => ({
-  ...document,
-  text,
-  edits: rebaseEdits(document.edits, document.text, text),
-});
+/** The edits after the answer of one question has changed. Other questions and the pictures are not affected. */
+export function rebaseAnswer(edits: Edits, question: string, before: string, after: string): Edits {
+  const own = (id: string): boolean => isWithin(id, question) && id !== imageId(question);
+  const entries = Object.entries(edits);
+  const writing = Object.fromEntries(entries.filter(([id]) => own(id)).map(([id, edit]) => [withinQuestion(id), edit]));
+  return {
+    ...Object.fromEntries(entries.filter(([id]) => !own(id))),
+    ...Object.fromEntries(Object.entries(rebaseEdits(writing, before, after)).map(([id, edit]) => [`${question}/${id}`, edit])),
+  };
+}
 
 /** A word, or a formula on its own lines, with the ids of its parts. */
 interface Word {
@@ -20,13 +23,13 @@ interface Word {
   tokens: { id: string; text: string }[];
 }
 
-/** Moves the edits to the ids that their items have in the new text. Edits of removed text are dropped. */
+/** Moves the edits of one text to the ids that their items have in the new text. Edits of removed text are dropped. */
 export function rebaseEdits(edits: Edits, before: string, after: string): Edits {
-  if (before === after || Object.keys(edits).every((id) => id === QUESTION_ID)) return edits;
+  if (before === after || Object.keys(edits).length === 0) return edits;
   const ids = matchIds(before, after);
   const result: Record<string, ItemEdit> = {};
   for (const [id, edit] of Object.entries(edits)) {
-    const next = id === QUESTION_ID ? id : newId(id, ids);
+    const next = newId(id, ids);
     if (next !== null) result[next] = { ...result[next], ...edit };
   }
   return result;

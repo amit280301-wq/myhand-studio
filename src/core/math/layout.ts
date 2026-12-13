@@ -4,7 +4,7 @@ import type { Hand, Shaper } from "../layout/shape";
 import type { Rng } from "../random/prng";
 import type { AtomClass, Delimiter, MathNode } from "./ast";
 import { compose, emptyBox, type MathBox } from "./box";
-import { barStroke, delimiterStrokes, delimiterWidth, radicalStroke } from "./strokes";
+import { barStroke, delimiterStrokes, delimiterWidth, radicalStroke, rectangleStrokes } from "./strokes";
 
 /** All lengths here are in glyph units (x-heights) and scale with the text size. */
 const SCRIPT_SCALE = 0.68;
@@ -15,6 +15,10 @@ const AXIS = 0.55;
 const SPACE_AROUND: Readonly<Record<AtomClass, number>> = { ord: 0, op: 0.12, bin: 0.2, rel: 0.38, open: 0, close: 0, punct: 0 };
 const SPACE_AFTER_PUNCT = 0.3;
 const TEXT_SPACE = 0.6;
+/** Between a boxed result and its rectangle. */
+const BOX_PADDING = { x: 0.55, y: 0.42 };
+/** Between the rectangle and what stands beside it. */
+const BOX_BEARING = 0.3;
 
 interface Style {
   /** Points per glyph unit. */
@@ -70,6 +74,7 @@ class MathLayout {
       case "row": return this.#row(node.body, style);
       case "frac": return this.#fraction(node.num, node.den, style);
       case "sqrt": return this.#root(node.body, node.index, style);
+      case "boxed": return this.#boxed(node.body, style);
       case "scripts": return this.#scripts(node, style);
       case "fence": return this.#fence(node.left, node.right, this.#node(node.body, style), style);
       case "grid": return this.#grid(node, style, null, false);
@@ -172,6 +177,23 @@ class MathLayout {
     );
   }
 
+  #boxed(body: MathNode, style: Style): MathBox {
+    const { size } = style;
+    const content = this.#node(body, style);
+    const above = Math.max(content.ascent, size) + BOX_PADDING.y * size;
+    const below = Math.max(content.descent, 0) + BOX_PADDING.y * size;
+    const width = Math.max(content.width, 0.5 * size) + 2 * BOX_PADDING.x * size;
+    const bearing = BOX_BEARING * size;
+    const strokes = rectangleStrokes(width, above + below, size, this.#rng, this.#options.wobble);
+    return compose(
+      [
+        { box: content, x: bearing + (width - content.width) / 2, y: 0 },
+        { box: this.#stroke("boxed", strokes, style), x: bearing, y: -above },
+      ],
+      width + 2 * bearing,
+    );
+  }
+
   #bigOperator(char: string, style: Style): MathBox {
     const { size } = style;
     const plain = this.#glyph(char, style);
@@ -192,7 +214,7 @@ class MathLayout {
     const operator = base.kind === "bigop" || base.kind === "name" ? base : null;
     if (operator?.limits && style.display) return limitsAround(nucleus, above, below, size);
 
-    const tall = operator?.kind === "bigop" || ["fence", "frac", "grid", "sqrt"].includes(base.kind);
+    const tall = operator?.kind === "bigop" || ["boxed", "fence", "frac", "grid", "sqrt"].includes(base.kind);
     const gap = 0.14 * size;
     let up = above ? Math.max((tall ? 0.95 : 0.8) * size, nucleus.ascent - (tall ? 0.45 : 0.6) * size, above.descent + 0.6 * size) : 0;
     let down = below ? Math.max(0.36 * size, nucleus.descent + (tall ? 0 : 0.12) * size, below.ascent - 0.62 * size) : 0;

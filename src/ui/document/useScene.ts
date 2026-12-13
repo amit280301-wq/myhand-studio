@@ -1,7 +1,6 @@
 import { useDeferredValue, useMemo } from "react";
-import { documentOptions, type StudioDocument } from "../../core/document/document";
+import { layoutStudioDocument, type StudioDocument } from "../../core/document/document";
 import type { HandwritingProfile } from "../../core/handwriting/types";
-import { layoutDocument } from "../../core/layout/layout";
 import type { Scene } from "../../core/layout/scene";
 import { useProfiles } from "../handwriting/useProfiles";
 
@@ -16,7 +15,7 @@ export function useScene(document: StudioDocument): {
   // Typing and dragging stay smooth; the preview catches up when there is time.
   const shown = useDeferredValue(document);
   const scene = useMemo(
-    () => profile && layoutDocument(shown.text, profile, documentOptions(shown)),
+    () => profile && layoutStudioDocument(shown, profile),
     [profile, shown],
   );
   return { scene, profile, error };

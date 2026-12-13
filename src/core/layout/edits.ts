@@ -1,11 +1,11 @@
 import { itemBox, unionBox } from "../geometry/sceneBox";
 import type { Box } from "../types";
-import { QUESTION_ID, isWithin, lineage } from "./itemId";
+import { isWithin, itemKind, lineage } from "./itemId";
 import type { Matrix, SceneItem } from "./scene";
 
 export type LabelMark = "none" | "circle" | "underline";
 
-/** What the user changed about one item (a character, word, formula, block or the question). */
+/** What the user changed about one item (a character, word, formula, block or the picture of a question). */
 export interface ItemEdit {
   /** Shift in points. */
   dx?: number;
@@ -82,10 +82,10 @@ const isMove = ({ dx, dy, scale }: ItemEdit): boolean => dx !== undefined || dy 
 
 /**
  * Moves and resizes the items of one page. Inner edits apply first, so a word that was
- * moved stays at its place in a paragraph that moves too. The question is placed by the layout.
+ * moved stays at its place in a paragraph that moves too. Pictures are placed by the layout.
  */
 export function applyMoves(items: readonly SceneItem[], edits: Edits): SceneItem[] {
-  const moves = new Map(Object.entries(edits).filter(([id, edit]) => id !== QUESTION_ID && isMove(edit)));
+  const moves = new Map(Object.entries(edits).filter(([id, edit]) => itemKind(id) !== "image" && isMove(edit)));
   if (moves.size === 0) return [...items];
   const boxes = new Map<string, Box>();
   const moved = (item: SceneItem): string[] => lineage(item.id).filter((id) => moves.has(id)).reverse();

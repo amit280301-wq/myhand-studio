@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { growBox } from "../../core/geometry/sceneBox";
 import { boxCenter, similarityAround, type ItemEdit, type Similarity } from "../../core/layout/edits";
-import { QUESTION_ID, defaultTarget } from "../../core/layout/itemId";
+import { defaultTarget, itemKind } from "../../core/layout/itemId";
 import type { ImageAsset, ScenePage } from "../../core/layout/scene";
 import { hitTest, selectionBox } from "../../core/layout/selection";
 import type { Box, Rgb } from "../../core/types";
@@ -148,7 +148,7 @@ export function EditablePage({ page, ink, images, label, selection, onSelect, on
 const contains = ({ minX, minY, maxX, maxY }: Box, [x, y]: Pair): boolean => x >= minX && x <= maxX && y >= minY && y <= maxY;
 
 /** The point that stays in place while resizing, as in the layout. */
-const anchorOf = ({ id, box }: Drag): Pair => (id === QUESTION_ID ? [boxCenter(box)[0], box.minY] : boxCenter(box));
+const anchorOf = ({ id, box }: Drag): Pair => (itemKind(id) === "image" ? [boxCenter(box)[0], box.minY] : boxCenter(box));
 
 function moveOf(drag: Drag): ItemEdit {
   const { mode, box, from, to, page } = drag;

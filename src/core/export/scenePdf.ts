@@ -6,6 +6,7 @@ import {
   moveTo,
   popGraphicsState,
   pushGraphicsState,
+  rgb,
   setFillingRgbColor,
   setGraphicsState,
   setLineWidth,
@@ -56,7 +57,7 @@ function drawPage(doc: PDFDocument, source: ScenePage, ink: Rgb, images: Readonl
   };
   // One call per item: a full page has too many operators for a single argument list.
   for (const item of paintOrder(source.items)) {
-    if (item.kind === "image") drawImage(page, images.get(item.image)!, item.box);
+    if (item.kind === "image") drawPicture(page, images.get(item.image)!, item.box);
     if (item.kind !== "glyph" && item.kind !== "highlight") continue;
     const color = item.kind === "highlight" ? item.color : ink;
     page.pushOperators(...fillOperators(item, source.height, color, opacityState(item.opacity)));
@@ -85,6 +86,13 @@ function drawRules(page: PDFPage, source: ScenePage): void {
     stroke(),
     popGraphicsState(),
   );
+}
+
+/** On white, so that no rules show through a transparent picture. */
+function drawPicture(page: PDFPage, image: PDFImage, box: Box): void {
+  const { minX, minY, maxX, maxY } = box;
+  page.drawRectangle({ x: minX, y: page.getHeight() - maxY, width: maxX - minX, height: maxY - minY, color: rgb(1, 1, 1) });
+  drawImage(page, image, box);
 }
 
 function drawImage(page: PDFPage, image: PDFImage, { minX, minY, maxX, maxY }: Box): void {

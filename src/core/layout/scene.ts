@@ -1,6 +1,7 @@
 import { strokeOutline, type CubicPath } from "../geometry/outline";
 import type { Stroke } from "../handwriting/types";
 import type { Box, Point, Rgb } from "../types";
+import type { ItemEdit } from "./edits";
 
 /** Page space is PDF points, origin top-left, y down. */
 export interface Scene {
@@ -70,13 +71,15 @@ export interface PlaceholderItem extends PlacedItem {
   box: Box;
 }
 
-/** A picture on the paper, such as the question. Its proportions match `box`. */
+/** The picture of a question. It is drawn on white, which covers the rules of the paper. Its proportions match `box`. */
 export interface ImageItem {
   kind: "image";
   id: string;
   /** Key in `Scene.images`. */
   image: string;
   box: Box;
+  /** The edit as it could be carried out: a picture does not leave the page. */
+  edit: Required<Pick<ItemEdit, "dx" | "dy" | "scale">>;
 }
 
 /** Marker strokes under the ink. All strokes are one fill, so that they do not darken each other. */

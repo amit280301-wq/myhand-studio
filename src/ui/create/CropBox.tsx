@@ -5,14 +5,17 @@ import { useAssetUrl } from "../components/useAssetUrl";
 
 interface Props {
   image: ImageAsset;
-  crop: Crop;
+  /** The part that is marked; null marks nothing. */
+  crop: Crop | null;
+  /** Shows a whole page, large enough to read. */
+  large?: boolean;
   onCrop(crop: Crop): void;
 }
 
 type Corner = readonly [x: number, y: number];
 
 /** Shows the whole picture; dragging over it marks the part to keep. */
-export function CropBox({ image, crop, onCrop }: Props) {
+export function CropBox({ image, crop, large = false, onCrop }: Props) {
   const url = useAssetUrl(image);
   const [drag, setDrag] = useState<{ from: Corner; to: Corner } | null>(null);
   const cornerAt = (e: PointerEvent): Corner => {
@@ -23,7 +26,7 @@ export function CropBox({ image, crop, onCrop }: Props) {
   const percent = (value: number): string => `${value * 100}%`;
   return (
     <div
-      className="crop-box"
+      className={large ? "crop-box crop-box-large" : "crop-box"}
       style={{ aspectRatio: `${image.width} / ${image.height}` }}
       onPointerDown={(e) => {
         if (e.button !== 0) return;
@@ -40,11 +43,13 @@ export function CropBox({ image, crop, onCrop }: Props) {
       }}
       onPointerCancel={() => setDrag(null)}
     >
-      {url && <img src={url} alt="השאלה שהועלתה" draggable={false} />}
-      <div
-        className="crop-frame"
-        style={{ left: percent(shown.x), top: percent(shown.y), width: percent(shown.width), height: percent(shown.height) }}
-      />
+      {url && <img src={url} alt={large ? "עמוד מתוך הקובץ" : "השאלה שהועלתה"} draggable={false} />}
+      {shown && (
+        <div
+          className="crop-frame"
+          style={{ left: percent(shown.x), top: percent(shown.y), width: percent(shown.width), height: percent(shown.height) }}
+        />
+      )}
     </div>
   );
 }

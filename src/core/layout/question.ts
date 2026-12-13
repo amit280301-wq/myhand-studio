@@ -1,56 +1,107 @@
 import type { Box } from "../types";
 import { patchEdit, type Edits, type ItemEdit } from "./edits";
-import { QUESTION_ID } from "./itemId";
-import type { LayoutOptions } from "./options";
+import { imageId } from "./itemId";
+import type { LayoutOptions, QuestionLayout } from "./options";
+import type { ImageAsset, ImageItem, Scene } from "./scene";
 
 /** Room above the first baseline under a picture, in glyph units: tall letters plus some air. */
-export const ASCENT = 2.2;
+const ASCENT = 2.2;
+/** What a line of text takes up below its baseline, in glyph units. */
+export const TEXT_DESCENT = 0.4;
 /** Least distance of a picture from the top of the page, in points. */
 const MIN_IMAGE_TOP = 14;
-/** Lines of the answer that must fit under a picture that is kept with it. */
+/** Lines of the answer that must fit under a picture that is kept with it, on a page of its own. */
 const KEPT_LINES = 2;
+/** Free lines between an answer and the next picture. */
+const LINES_BEFORE = 1;
 
-export interface QuestionPlacement {
-  box: Box;
-  /** The text starts below this. */
-  bottom: number;
-  /** The edit as it could be carried out: the picture does not leave the page. */
-  edit: Required<Pick<ItemEdit, "dx" | "dy" | "scale">>;
+/** How far a page is written. */
+export interface PagePosition {
+  /** Nothing is on the page yet. */
+  fresh: boolean;
+  /** Everything above this is taken, in points. */
+  y: number;
 }
 
-/** Centred above the text, then moved and resized around the middle of its top edge. */
-export function placeQuestion(options: LayoutOptions): QuestionPlacement | null {
-  const { question, page, margins, linePitch, glyphSize, edits } = options;
-  if (!question) return null;
-  const { image, width, keepWithAnswer = false } = question;
-  const { dx = 0, dy = 0, scale = 1 } = edits[QUESTION_ID] ?? {};
-  const top = Math.max(MIN_IMAGE_TOP, margins.top - linePitch);
-  const room = { width: page.width - margins.left - margins.right, height: page.height - margins.bottom - top };
-  const natural = Math.min((room.width * width) / image.width, room.height / image.height);
+export interface QuestionPlacement {
+  item: ImageItem;
+  /** The line of the answer's first baseline, counted from the first line of the page. */
+  line: number;
+  /** The answer may not reach above this. */
+  bottom: number;
+}
 
-  const lines = Math.max(0, Math.floor((page.height - margins.bottom - margins.top) / linePitch) + 1 - KEPT_LINES);
-  const lowest = keepWithAnswer ? Math.max(top + linePitch, margins.top + lines * linePitch - ASCENT * glyphSize) : page.height;
-  const fits = Math.min(page.width / image.width, (lowest - (keepWithAnswer ? top : 0)) / image.height);
+/**
+ * Places the picture under what is already on the page, then moves and resizes it around the
+ * middle of its top edge. Null if it should go to the next page: it does not fit here, or not
+ * together with the first line of the answer, which takes up `ascent` and `descent`.
+ */
+export function placeQuestion(
+  question: QuestionLayout,
+  image: ImageAsset,
+  { fresh, y }: PagePosition,
+  firstLine: { ascent: number; descent: number } | null,
+  options: LayoutOptions,
+): QuestionPlacement | null {
+  const { page, margins, linePitch, glyphSize, edits } = options;
+  const { widthFrac, align, gapLines, keepWithAnswer } = question;
+  const id = imageId(question.id);
+  const { dx = 0, dy = 0, scale = 1 } = edits[id] ?? {};
+  const freshTop = Math.max(MIN_IMAGE_TOP, margins.top - linePitch);
+  const top = fresh ? freshTop : y + LINES_BEFORE * linePitch;
+  const end = page.height - margins.bottom;
+  const natural = Math.min((page.width * widthFrac) / image.width, (end - freshTop) / image.height);
+
+  const lastLine = Math.floor((end - margins.top) / linePitch);
+  const lowest = keepWithAnswer
+    ? Math.max(freshTop + linePitch, margins.top + Math.max(0, lastLine + 1 - KEPT_LINES) * linePitch - ASCENT * glyphSize)
+    : page.height;
+  const fits = Math.min(page.width / image.width, (lowest - (keepWithAnswer ? freshTop : 0)) / image.height);
   const size = Math.min(natural * scale, fits);
   const w = image.width * size;
   const h = image.height * size;
-  const center = margins.left + room.width / 2;
+
+  /** The first line of the answer under a picture that ends at `bottom`: at the wanted distance, but never touching it. */
+  const lineUnder = (bottom: number, ascent = 0): number => {
+    const wanted = Math.round((bottom + gapLines * linePitch + glyphSize - margins.top) / linePitch);
+    const least = Math.ceil((bottom + Math.max(ASCENT * glyphSize, ascent) - margins.top) / linePitch);
+    return Math.max(0, gapLines > 0 ? wanted : 0, least);
+  };
+  if (!fresh) {
+    if (top + h > end + 1e-6) return null;
+    const line = lineUnder(top + h, firstLine?.ascent);
+    if (firstLine && (line > lastLine || margins.top + line * linePitch + firstLine.descent > end + TEXT_DESCENT * glyphSize)) return null;
+  }
+
+  const naturalWidth = image.width * natural;
+  const center =
+    align === "left" ? margins.left + naturalWidth / 2
+    : align === "right" ? page.width - margins.right - naturalWidth / 2
+    : (margins.left + page.width - margins.right) / 2;
   const minX = clamp(center - w / 2 + dx, 0, page.width - w);
-  const minY = clamp(top + dy, 0, lowest - h);
+  const minY = clamp(top + dy, 0, (fresh ? lowest : end) - h);
+  const bottom = keepWithAnswer ? minY + h : top + image.height * natural;
   return {
-    box: { minX, minY, maxX: minX + w, maxY: minY + h },
-    bottom: keepWithAnswer ? minY + h : top + image.height * natural,
-    edit: { dx: minX + w / 2 - center, dy: minY - top, scale: size / natural },
+    item: {
+      kind: "image",
+      id,
+      image: id,
+      box: { minX, minY, maxX: minX + w, maxY: minY + h } satisfies Box,
+      edit: { dx: minX + w / 2 - center, dy: minY - top, scale: size / natural },
+    },
+    line: lineUnder(bottom),
+    bottom,
   };
 }
 
 /**
- * The edits with the question's real place and size. A picture that was pushed against the
- * edge of the page would otherwise not react until it is moved back as far.
+ * The edits with the real place and size of a picture. One that was pushed against the edge
+ * of the page would otherwise not react until it is moved back as far.
  */
-export function settleQuestion(options: LayoutOptions): Edits {
-  const placement = placeQuestion(options);
-  return placement ? patchEdit(options.edits, QUESTION_ID, placement.edit) : options.edits;
+export function settlePicture(edits: Edits, scene: Scene, id: string): Edits {
+  const item = scene.pages.flatMap(({ items }) => items).find((i): i is ImageItem => i.kind === "image" && i.id === id);
+  const move: ItemEdit | undefined = item?.edit;
+  return move ? patchEdit(edits, id, move) : edits;
 }
 
 const clamp = (value: number, min: number, max: number): number => Math.max(min, Math.min(max, value));

@@ -59,7 +59,16 @@ const Items = memo(function Items({ items, images, live }: { items: readonly Sce
   return drawn.map(({ item, path }) => {
     const { id } = item;
     const transform = live && isWithin(id, live.id) ? `translate(${live.x} ${live.y}) scale(${live.k})` : undefined;
-    if (item.kind === "image") return <SceneImage key={id} id={id} asset={images[item.image]!} box={item.box} transform={transform} />;
+    if (item.kind === "image") {
+      const { minX, minY, maxX, maxY } = item.box;
+      // No rules may show through a transparent picture.
+      return (
+        <g key={id} transform={transform}>
+          <rect x={minX} y={minY} width={maxX - minX} height={maxY - minY} fill="#fff" />
+          <SceneImage id={id} asset={images[item.image]!} box={item.box} />
+        </g>
+      );
+    }
     if (item.kind === "placeholder") {
       const { minX, minY, maxX, maxY } = item.box;
       return (
@@ -73,7 +82,7 @@ const Items = memo(function Items({ items, images, live }: { items: readonly Sce
   });
 });
 
-function SceneImage({ id, asset, box, transform }: { id?: string; asset: ImageAsset; box: Box; transform?: string | undefined }) {
+function SceneImage({ id, asset, box }: { id?: string; asset: ImageAsset; box: Box }) {
   const url = useAssetUrl(asset);
   if (!url) return null;
   return (
@@ -85,7 +94,6 @@ function SceneImage({ id, asset, box, transform }: { id?: string; asset: ImageAs
       width={box.maxX - box.minX}
       height={box.maxY - box.minY}
       preserveAspectRatio="none"
-      transform={transform}
     />
   );
 }

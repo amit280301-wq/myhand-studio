@@ -31,10 +31,31 @@ export function isolateFormulas(text: string): string {
   return text.replace(NON_HEBREW_RUN, (run, offset: number) => {
     const [start, end] = formulaBounds(run, offset > 0);
     const formula = run.slice(start, end);
-    if (!(OPERATOR.test(formula) || TUPLE.test(run)) || !/[\p{L}\p{N}\uFFFC]/u.test(formula)) return run;
+    if (!(OPERATOR.test(formula) || TUPLE.test(run)) || !/[\p{L}\p{N}\uFFFC]/u.test(formula)) return isolateAsides(run);
     return run.slice(0, start) + LRI + formula + PDI + run.slice(end);
   });
 }
+
+/**
+ * An English phrase in brackets, as in "משפט (Central Limit Theorem)", is isolated together with them.
+ * On their own they would be Hebrew, and when the phrase wraps, the second line would read "(Theorem".
+ */
+function isolateAsides(run: string): string {
+  let result = "";
+  for (let i = 0; i < run.length; i++) {
+    const end = "([{".includes(run[i]!) ? closesAt(run, i) : -1;
+    // After an English word outside brackets, they belong to its left-to-right text anyway.
+    if (/\p{L}/u.test(run[i]!)) return result + run.slice(i);
+    if (end > 0 && isProse(run.slice(i + 1, end))) {
+      result += LRI + run.slice(i, end + 1) + PDI;
+      i = end;
+    } else result += run[i];
+  }
+  return result;
+}
+
+/** Text that may be broken between its words, unlike an expression. */
+const isProse = (text: string): boolean => /\S\s+\S/.test(text) && text.split(/\s+/).some((token) => !isAlgebraic(token));
 
 /** Leaves out surrounding spaces, sentence punctuation and brackets opened or closed elsewhere. */
 function formulaBounds(run: string, afterHebrew: boolean): [start: number, end: number] {
@@ -45,9 +66,9 @@ function formulaBounds(run: string, afterHebrew: boolean): [start: number, end: 
   if (afterHebrew && /[-־]/.test(run[0]!)) start++;
   while (start < end && (/[\s.,;:!?"']/.test(run[start]!) || unmatched.has(start))) start++;
   while (end > start && (/[\s.,;:!?"']/.test(run[end - 1]!) || unmatched.has(end - 1))) end--;
-  // Brackets around the whole formula belong to the Hebrew sentence. Inside the isolate,
-  // the opening one would land at the wrong end of the line when the formula wraps.
-  while (end - start > 2 && "([{".includes(run[start]!) && closesAt(run, start) === end - 1) {
+  // Brackets around the whole formula belong to the Hebrew sentence, unless there are words
+  // inside: then it can wrap, and each bracket has to stay with its end of the phrase.
+  while (end - start > 2 && "([{".includes(run[start]!) && closesAt(run, start) === end - 1 && !isProse(run.slice(start + 1, end - 1))) {
     start++;
     end--;
   }

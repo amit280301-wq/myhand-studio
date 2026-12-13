@@ -5,7 +5,7 @@ import { penStroke } from "../math/strokes";
 import { createRng, type Rng } from "../random/prng";
 import type { Box, Rgb } from "../types";
 import { patchEdit, type Edits, type LabelMark } from "./edits";
-import { isLabel, isWithin, itemKind, lineage } from "./itemId";
+import { isLabel, isWithin, itemKind, lineage, randomKey } from "./itemId";
 import type { LayoutOptions } from "./options";
 import { DRAWN, type GlyphItem, type HighlightItem, type Matrix, type PlaceholderItem, type SceneItem } from "./scene";
 
@@ -63,7 +63,7 @@ const at = (x: number, y: number): Matrix => [1, 0, 0, 1, x, y];
 
 function highlight(id: string, box: Box, options: LayoutOptions): HighlightItem {
   const { glyphSize, seed } = options;
-  const rng = createRng(seed, `marks/${id}`);
+  const rng = createRng(seed, `marks/${randomKey(id)}`);
   const height = box.maxY - box.minY;
   const penWidth = Math.min(MARKER_WIDTH * glyphSize, Math.max(1.1 * glyphSize, height * 1.05));
   const sweeps = Math.max(1, Math.ceil((height - penWidth) / (penWidth * SWEEP_STEP) - 0.25) + 1);
@@ -86,7 +86,7 @@ const flatPressure = (stroke: Stroke): Stroke => stroke.map(([x, y, , t]) => [x,
 
 function drawMark(label: string, written: readonly Written[], options: LayoutOptions): GlyphItem {
   const { glyphSize, seed, penWidth } = options;
-  const rng = createRng(seed, `marks/${label}`);
+  const rng = createRng(seed, `marks/${randomKey(label)}`);
   const shape = labelMark(options, label) === "circle" ? "circle" : "underline";
   const box = groupBox(written);
   const wobble = 0.06 * glyphSize * wobbleOf(options);

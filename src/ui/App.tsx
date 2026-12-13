@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CreatePage } from "./create/CreatePage";
+import { useHomework } from "./create/useHomework";
 import { DocumentBar } from "./document/DocumentBar";
 import { useLibrary } from "./document/useLibrary";
 import { HandwritingPage } from "./handwriting/HandwritingPage";
@@ -40,6 +41,8 @@ export function App() {
 function Main({ tab, onRestored }: { tab: TabId; onRestored(): void }) {
   // Shared by the "create" and "studio" tabs.
   const { library, error } = useLibrary();
+  // Here, so that the PDF stays open while looking at another tab.
+  const homework = useHomework();
   return (
     <main className="app-main">
       {tab === "handwriting" && <HandwritingPage />}
@@ -47,7 +50,7 @@ function Main({ tab, onRestored }: { tab: TabId; onRestored(): void }) {
       {tab !== "handwriting" && library && (
         <>
           <DocumentBar library={library} onRestored={onRestored} />
-          {tab === "create" && <CreatePage document={library.active.document} onUpdate={library.update} />}
+          {tab === "create" && <CreatePage document={library.active.document} homework={homework} onUpdate={library.update} />}
           {tab === "studio" && <StudioPage id={library.active.id} document={library.active.document} onUpdate={library.update} />}
         </>
       )}

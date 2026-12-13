@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cropBetween, cropPixels } from "../src/core/document/crop";
-import { createDocument, createQuestion, documentOptions, withDefaults, type Question } from "../src/core/document/document";
+import { createDocument, documentOptions, layoutStudioDocument, withDefaults } from "../src/core/document/document";
+import { createQuestion, questionImage, type Question } from "../src/core/document/questions";
 import { createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
 import { visualString } from "../src/core/layout/bidi";
 import { nextSectionLabel } from "../src/core/layout/blocks";
@@ -10,7 +11,8 @@ import type { GlyphItem, ImageAsset, ImageItem, Scene } from "../src/core/layout
 
 const profile = createDemoProfile("demo", "2026-01-01T00:00:00.000Z");
 const asset = (width: number, height: number): ImageAsset => ({ mime: "image/png", data: new Uint8Array([1]), width, height });
-const write = (text: string, options: Partial<LayoutOptions>): Scene =>
+const asked = (image: ImageAsset, answer: string, change: Partial<Question> = {}): Question => ({ ...createQuestion("q1", answer), image: questionImage(image), ...change });
+const write = (text: string | Question[], options: Partial<LayoutOptions>): Scene =>
   layoutDocument(text, profile, { variation: uniformVariation(0), ...options });
 const glyphs = (scene: Scene, page = 0): GlyphItem[] => scene.pages[page]!.items.filter((i) => i.kind === "glyph");
 const picture = (scene: Scene): ImageItem => scene.pages[0]!.items.find((i) => i.kind === "image")!;
@@ -19,10 +21,11 @@ const { margins, linePitch, page } = DEFAULT_OPTIONS;
 
 describe("question picture", () => {
   it("sits inside the margins on page 1, above text that stays on the rules", () => {
-    const scene = write("שלום\n".repeat(60), { question: { image: asset(400, 200), width: 0.5 } });
+    const scene = write([asked(asset(400, 200), "שלום\n".repeat(60), { widthFrac: 0.5 })], {});
     const { box } = picture(scene);
     expect((box.maxX - box.minX) / (box.maxY - box.minY)).toBeCloseTo(2);
-    expect(box.maxX - box.minX).toBeCloseTo((page.width - margins.left - margins.right) / 2);
+    expect(box.maxX - box.minX).toBeCloseTo(page.width / 2);
+    expect((box.minX + box.maxX) / 2).toBeCloseTo((margins.left + page.width - margins.right) / 2);
     const first = baselines(scene)[0]!;
     expect(first).toBeGreaterThan(box.maxY + DEFAULT_OPTIONS.glyphSize);
     expect((first - margins.top) % linePitch).toBeCloseTo(0);
@@ -31,7 +34,7 @@ describe("question picture", () => {
   });
 
   it("moves the text to page 2 when a tall picture fills page 1", () => {
-    const scene = write("שלום", { question: { image: asset(100, 1000), width: 1 } });
+    const scene = write([asked(asset(100, 1000), "שלום", { widthFrac: 1, keepWithAnswer: false })], {});
     expect(picture(scene).box.maxY).toBeLessThanOrEqual(page.height - margins.bottom + 0.001);
     expect(glyphs(scene)).toHaveLength(0);
     expect(glyphs(scene, 1)).toHaveLength(4);
@@ -84,19 +87,46 @@ describe("crop", () => {
 });
 
 describe("document", () => {
+  const image = asset(3, 2);
+  const old = { source: asset(9, 9), crop: { x: 0, y: 0, width: 1, height: 1 }, image, width: 0.5 };
+
   it("gets new fields on load", () => {
-    const { keepWithAnswer: _, ...question } = createQuestion(asset(3, 2));
-    const old = withDefaults({ text: "א", question: question as Question });
-    expect(old.page).toMatchObject({ linePitch, labelMark: "none", pageNumbers: false });
-    expect(old.edits).toEqual({});
-    // Old documents keep their layout.
-    expect(old.question!.keepWithAnswer).toBe(false);
+    const { keepWithAnswer: _, align: __, ...question } = createQuestion("q4", "א");
+    const loaded = withDefaults({ questions: [question as Question] });
+    expect(loaded.page).toMatchObject({ linePitch, labelMark: "none", pageNumbers: false });
+    expect(loaded.edits).toEqual({});
+    expect(loaded.questions).toEqual([createQuestion("q4", "א")]);
+    expect(withDefaults({}).questions).toEqual([createQuestion("q1")]);
+  });
+
+  it("with one text and picture becomes a document with one question", () => {
+    const loaded = withDefaults({ text: "א", question: old, edits: { question: { dy: 4 }, "b0/w0": { dx: 1 }, b0: { regen: 2 } } } as never);
+    expect(loaded).not.toHaveProperty("text");
+    expect(loaded).not.toHaveProperty("question");
+    expect(loaded.questions).toHaveLength(1);
+    expect(loaded.questions[0]).toMatchObject({
+      id: "q1", answer: "א", image: { source: old.source, crop: old.crop, cropped: image }, keepWithAnswer: false, startOnNewPage: false,
+    });
+    expect(loaded.edits).toEqual({ "q1/image": { dy: 4 }, "q1/b0/w0": { dx: 1 }, "q1/b0": { regen: 2 } });
+    expect(withDefaults(loaded)).toEqual(loaded);
+  });
+
+  it("looks the same after that", () => {
+    const text = "א. שלום $\\frac{a}{b}$ עולם\nועוד";
+    const edits = { b0: { regen: 1 }, "b1/w0": { highlight: true } };
+    const now = layoutStudioDocument(withDefaults({ text, question: null, edits } as never), profile);
+    const before = layoutDocument(text, profile, { edits, seed: createDocument().seed });
+    const bare = (scene: Scene): unknown[] => scene.pages.flatMap((p) => p.items).map(({ id, ...rest }) => ({ id: id.replace(/^q1\//, ""), ...rest }));
+    expect(bare(now)).toEqual(bare(before));
+    const { box } = picture(layoutStudioDocument(withDefaults({ text, question: old } as never), profile));
+    expect(box.maxX - box.minX).toBeCloseTo((page.width - margins.left - margins.right) / 2);
+    expect(box.minY).toBeCloseTo(margins.top - linePitch);
   });
 
   it("only passes the cropped picture on to the layout", () => {
-    const question = { ...createQuestion(asset(3, 2)), image: asset(1, 1), width: 0.4 };
-    const options = documentOptions({ ...createDocument(""), question, amount: 2 });
-    expect(options.question).toEqual({ image: question.image, width: 0.4, keepWithAnswer: true });
-    expect(options.variation!.size).toBe(2);
+    const question = asked(asset(3, 2), "", { image: { ...questionImage(asset(3, 2)), cropped: asset(1, 1) } });
+    const document = { ...createDocument(), questions: [question], amount: 2 };
+    expect(layoutStudioDocument(document, profile).images).toEqual({ "q1/image": question.image!.cropped });
+    expect(documentOptions(document).variation!.size).toBe(2);
   });
 });

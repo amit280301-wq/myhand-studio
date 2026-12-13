@@ -1,30 +1,58 @@
-import { withQuestion, type StudioDocument } from "../../core/document/document";
-import { withText } from "../../core/document/rebase";
+import { useState } from "react";
+import type { StudioDocument } from "../../core/document/document";
+import { addQuestion, moveQuestion, removeQuestion, updateQuestion } from "../../core/document/questions";
 import { applyStyle } from "../../core/style/pageStyle";
 import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
 import { ScenePreview } from "../document/ScenePreview";
 import type { UpdateDocument } from "../document/useLibrary";
 import { useScene } from "../document/useScene";
-import { AnswerEditor } from "./AnswerEditor";
-import { QuestionPanel } from "./QuestionPanel";
+import { HomeworkPanel } from "./HomeworkPanel";
+import { QuestionCard } from "./QuestionCard";
 import { StylePanel } from "./StylePanel";
+import type { HomeworkState } from "./useHomework";
 
 interface Props {
   document: StudioDocument;
+  homework: HomeworkState;
   onUpdate: UpdateDocument;
 }
 
-export function CreatePage({ document, onUpdate }: Props) {
+export function CreatePage({ document, homework, onUpdate }: Props) {
   const { scene, profile, error } = useScene(document);
+  const { questions } = document;
+  const [chosen, setChosen] = useState<string | null>(null);
+  const index = Math.max(0, questions.findIndex(({ id }) => id === chosen));
+  const active = questions[index]!;
+
+  const add = (): void => {
+    onUpdate(addQuestion);
+    setChosen(addQuestion(document).questions.at(-1)!.id);
+  };
+
   return (
     <div className="create">
       <div className="create-form">
-        <QuestionPanel
-          question={document.question}
-          onChange={(change) => onUpdate((d) => withQuestion(d, change(d.question)))}
+        <HomeworkPanel
+          homework={homework}
+          target={{ image: active.image, number: index + 1 }}
+          onCrop={(image) => onUpdate((d) => updateQuestion(d, active.id, { image }))}
         />
-        <AnswerEditor text={document.text} onChange={(text) => onUpdate((d) => withText(d, text))} />
+        {questions.map((question, i) => (
+          <QuestionCard
+            key={question.id}
+            question={question}
+            number={i + 1}
+            count={questions.length}
+            active={question === active}
+            onActivate={() => setChosen(question.id)}
+            onChange={(change) => onUpdate((d) => updateQuestion(d, question.id, change))}
+            onMove={(by) => onUpdate((d) => moveQuestion(d, question.id, by))}
+            onRemove={() => onUpdate((d) => removeQuestion(d, question.id))}
+          />
+        ))}
+        <button className="add-question" onClick={add}>+ הוסף שאלה</button>
+        <p className="hint">שורה שמתחילה ב-"א." או ב-"1." היא סעיף. שורה ריקה יוצרת רווח. נוסחאות LaTeX: <bdi dir="ltr">$...$</bdi> בתוך השורה, <bdi dir="ltr">$$...$$</bdi> בשורה נפרדת. <bdi dir="ltr">{"\\boxed{...}"}</bdi> מקיף תשובה סופית במסגרת.</p>
         {scene && profile && <MissingGlyphs warnings={scene.warnings} profileName={profile.name} />}
         <StylePanel onApply={(style) => onUpdate((d) => ({ ...d, page: applyStyle(d.page, style) }))} />
         <section className="panel create-section">

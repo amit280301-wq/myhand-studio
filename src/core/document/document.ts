@@ -1,8 +1,11 @@
 import { DEFAULT_OPTIONS, uniformVariation, type LayoutOptions, type Variation } from "../layout/options";
-import { resetEdits, type Edits } from "../layout/edits";
-import { QUESTION_ID } from "../layout/itemId";
-import type { ImageAsset } from "../layout/scene";
-import { FULL_CROP, type Crop } from "./crop";
+import type { Edits } from "../layout/edits";
+import { FIRST_QUESTION } from "../layout/itemId";
+import { layoutDocument } from "../layout/layout";
+import type { HandwritingProfile } from "../handwriting/types";
+import type { Scene } from "../layout/scene";
+import { upgradeDocument } from "./migrate";
+import { createQuestion, type Question } from "./questions";
 
 /** Everything about the paper and the pen that the user sets. */
 export type PageSettings = Pick<
@@ -10,28 +13,16 @@ export type PageSettings = Pick<
   "background" | "backgroundImage" | "margins" | "glyphSize" | "linePitch" | "paragraphSpacing" | "sectionIndent" | "mathAlign" | "penWidth" | "ink" | "labelMark" | "pageNumbers"
 >;
 
-export interface Question {
-  /** The picture as uploaded, so that the crop can be changed later. */
-  source: ImageAsset;
-  crop: Crop;
-  /** The cropped picture. Only this reaches the scene and the exported files. */
-  image: ImageAsset;
-  /** Share of the writing width, 0..1. */
-  width: number;
-  /** See `QuestionOptions`. */
-  keepWithAnswer: boolean;
-}
-
 /** What the "create" and "studio" tabs edit together. */
 export interface StudioDocument {
-  text: string;
-  question: Question | null;
+  /** In the order on the paper; at least one. */
+  questions: Question[];
   page: PageSettings;
   seed: number;
   /** Multiplies every entry of `variation`. */
   amount: number;
   variation: Variation;
-  /** Changes made by hand in the studio. */
+  /** Changes made by hand in the studio, to pictures and writing. */
   edits: Edits;
 }
 
@@ -42,9 +33,9 @@ export const DEFAULT_PAGE: PageSettings = {
   background, backgroundImage, margins, glyphSize, linePitch, paragraphSpacing, sectionIndent, mathAlign, penWidth, ink, labelMark, pageNumbers,
 };
 
-export const createDocument = (text: string): StudioDocument => ({
-  text,
-  question: null,
+/** A document with one question, without a picture. */
+export const createDocument = (answer = ""): StudioDocument => ({
+  questions: [createQuestion(FIRST_QUESTION, answer)],
   page: DEFAULT_PAGE,
   seed: 7,
   amount: 1,
@@ -52,31 +43,26 @@ export const createDocument = (text: string): StudioDocument => ({
   edits: {},
 });
 
-/** Fills in fields that did not exist yet when the document was saved. */
-export function withDefaults(stored: Partial<StudioDocument>): StudioDocument {
-  const base = createDocument("");
+/** A document as any version of the app may have saved it. */
+export type StoredDocument = Partial<StudioDocument> | { text?: string; question?: object | null };
+
+/** Converts old documents and fills in fields that did not exist yet when the document was saved. */
+export function withDefaults(document: StoredDocument): StudioDocument {
+  const base = createDocument();
+  const stored = upgradeDocument({ ...document }) as Partial<StudioDocument>;
   return {
     ...base,
     ...stored,
-    question: stored.question ? { ...stored.question, keepWithAnswer: stored.question.keepWithAnswer ?? false } : null,
+    questions: stored.questions?.length ? stored.questions.map((question) => ({ ...createQuestion(question.id), ...question })) : base.questions,
     page: { ...base.page, ...stored.page },
     variation: { ...base.variation, ...stored.variation },
+    edits: stored.edits ?? {},
   };
 }
 
-export const createQuestion = (source: ImageAsset): Question => ({ source, crop: FULL_CROP, image: source, width: 1, keepWithAnswer: true });
-
-/** A new picture does not take over the place and size of the old one. */
-export const withQuestion = (document: StudioDocument, question: Question | null): StudioDocument => ({
-  ...document,
-  question,
-  edits: question?.source === document.question?.source ? document.edits : resetEdits(document.edits, QUESTION_ID),
-});
-
-export function documentOptions({ page, question, seed, amount, variation: v, edits }: StudioDocument): Partial<LayoutOptions> {
+export function documentOptions({ page, seed, amount, variation: v, edits }: StudioDocument): Partial<LayoutOptions> {
   return {
     ...page,
-    question: question && { image: question.image, width: question.width, keepWithAnswer: question.keepWithAnswer },
     seed,
     edits,
     variation: {
@@ -89,3 +75,7 @@ export function documentOptions({ page, question, seed, amount, variation: v, ed
     },
   };
 }
+
+/** The document on paper, in the given handwriting. */
+export const layoutStudioDocument = (document: StudioDocument, profile: HandwritingProfile): Scene =>
+  layoutDocument(document.questions, profile, documentOptions(document));

@@ -1,6 +1,8 @@
 import { PAGE_BREAK, PAGE_BREAK_LINE, locateBlocks } from "../layout/blocks";
-import { itemKind } from "../layout/itemId";
+import { itemKind, withinQuestion } from "../layout/itemId";
 import type { ScenePage } from "../layout/scene";
+import type { StudioDocument } from "./document";
+import { questionWith, updateQuestion } from "./questions";
 
 const unixLines = (text: string): string => text.replace(/\r\n?/g, "\n");
 
@@ -34,4 +36,30 @@ export function breakOfEmptyPage(pages: readonly ScenePage[], index: number): nu
   const page = pages[index];
   if (!page || pages.length < 2 || page.items.some(({ id }) => itemKind(id) !== null)) return null;
   return page.startedBy ?? pages[index + 1]?.startedBy ?? null;
+}
+
+/** Adds an empty page at the end of the document. */
+export function withBlankPage(document: StudioDocument): StudioDocument {
+  const last = document.questions.at(-1)!;
+  return updateQuestion(document, last.id, { answer: addBlankPage(last.answer) });
+}
+
+/** Starts a new page before the block or picture that an item belongs to. */
+export function withBreakBefore(document: StudioDocument, item: string): StudioDocument {
+  const question = questionWith(document, item);
+  if (!question) return document;
+  if (itemKind(item) === "image") return updateQuestion(document, question.id, { startOnNewPage: true });
+  const block = /^b(\d+)/.exec(withinQuestion(item))?.[1];
+  return block === undefined ? document : updateQuestion(document, question.id, { answer: breakBefore(question.answer, Number(block)) });
+}
+
+/** Removes page break `index`, counted from 0 through all answers. */
+export function withoutBreak(document: StudioDocument, index: number): StudioDocument {
+  let left = index;
+  for (const { id, answer } of document.questions) {
+    const breaks = unixLines(answer).match(PAGE_BREAK_LINE)?.length ?? 0;
+    if (left < breaks) return updateQuestion(document, id, { answer: removeBreak(answer, left) });
+    left -= breaks;
+  }
+  return document;
 }

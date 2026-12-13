@@ -7,7 +7,7 @@ interface Props {
   pageNumbers: boolean;
   onSelect(index: number): void;
   onAddBlank(): void;
-  /** Null when nothing in the text is selected. */
+  /** Null when nothing is selected. */
   onBreakBefore: (() => void) | null;
   /** Null when the page is not empty. */
   onDeleteEmpty: (() => void) | null;
@@ -30,7 +30,7 @@ export function PageBar({ scene, current, pageNumbers, onSelect, onAddBlank, onB
         <button onClick={onAddBlank}>+ עמוד ריק בסוף</button>
         <button
           disabled={!onBreakBefore}
-          title={onBreakBefore ? "הפסקה שנבחרה תתחיל עמוד חדש" : "קודם בוחרים פריט בטקסט"}
+          title={onBreakBefore ? "מה שנבחר יתחיל עמוד חדש" : "קודם בוחרים פריט בדף"}
           onClick={() => onBreakBefore?.()}
         >
           מעבר עמוד לפני הבחירה

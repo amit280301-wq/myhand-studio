@@ -53,6 +53,33 @@ export function radicalStroke(tick: number, width: number, ascent: number, desce
   );
 }
 
+/**
+ * A rectangle from (0, 0) to (width, height) in two strokes: down the left side and along the
+ * bottom, then along the top and down the right side. Their ends run a little past the corners.
+ */
+export function rectangleStrokes(width: number, height: number, size: number, rng: Rng, amount: number): Stroke[] {
+  const miss = (): number => Math.max(-0.16, Math.min(0.16, rng.gaussian(0.1 * amount))) * size;
+  const past = (): number => rng.range(0.1, 0.32) * size;
+  const [topLeft, topRight, bottomLeft, bottomRight]: XY[] = [
+    [miss(), miss()], [width + miss(), miss()], [miss(), height + miss()], [width + miss(), height + miss()],
+  ] as [XY, XY, XY, XY];
+  /** An edge with a slight bow. */
+  const edge = ([x1, y1]: XY, [x2, y2]: XY): XY[] => {
+    const length = Math.hypot(x2 - x1, y2 - y1);
+    const bow = Math.max(-0.12 * size, Math.min(0.12 * size, rng.gaussian(0.008 * amount) * length));
+    const [nx, ny] = [(y1 - y2) / length, (x2 - x1) / length];
+    const at = (u: number, off: number): XY => [x1 + (x2 - x1) * u + nx * off, y1 + (y2 - y1) * u + ny * off];
+    return [[x1, y1], at(0.3, bow * 0.8), at(0.65, bow), [x2, y2]];
+  };
+  const wobble = 0.02 * size * amount;
+  const start: XY = [topLeft![0], topLeft![1] - past()];
+  const across: XY = [topLeft![0] - past(), topLeft![1]];
+  return [
+    penStroke([edge(start, bottomLeft!), edge(bottomLeft!, [bottomRight![0] + past(), bottomRight![1]])], rng, wobble),
+    penStroke([edge(across, topRight!), edge(topRight!, [bottomRight![0], bottomRight![1] + past()])], rng, wobble),
+  ];
+}
+
 /** How wide a delimiter is, as a share of its height, within limits given in text sizes. */
 const DELIMITER_WIDTHS: Readonly<Record<Exclude<Delimiter, "">, readonly [share: number, min: number, max: number]>> = {
   "(": [0.15, 0.24, 0.62], ")": [0.15, 0.24, 0.62], "[": [0.1, 0.24, 0.42], "]": [0.1, 0.24, 0.42],

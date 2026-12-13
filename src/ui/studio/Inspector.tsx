@@ -1,7 +1,8 @@
-import type { Question, StudioDocument } from "../../core/document/document";
+import type { StudioDocument } from "../../core/document/document";
+import { questionWith, type Question } from "../../core/document/questions";
 import type { HandwritingProfile } from "../../core/handwriting/types";
 import { patchEdit, regenerate, resetEdits, type Edits, type ItemEdit, type LabelMark } from "../../core/layout/edits";
-import { QUESTION_ID, isLabel, isWithin, itemKind, selectableLevels, type ItemKind } from "../../core/layout/itemId";
+import { isLabel, isWithin, itemKind, selectableLevels, type ItemKind } from "../../core/layout/itemId";
 import { highlightOwner, toggleHighlight } from "../../core/layout/marks";
 import type { Scene } from "../../core/layout/scene";
 import { canSwapVariant, selectionText, swapVariants } from "../../core/layout/selection";
@@ -30,12 +31,12 @@ interface Props {
   selection: Selection | null;
   onSelect(selection: Selection): void;
   onEdit(change: (edits: Edits) => Edits): void;
-  onQuestion(change: Partial<Question>): void;
+  onQuestion(id: string, change: Partial<Question>): void;
 }
 
 /** Shows the selected item and everything that can be done with it. */
 export function Inspector({ document, scene, profile, selection, onSelect, onEdit, onQuestion }: Props) {
-  const { edits, question } = document;
+  const { edits } = document;
   const hasEdits = Object.keys(edits).length > 0;
   const resetAll = hasEdits && <button onClick={() => onEdit(() => ({}))}>איפוס כל העריכות</button>;
   if (!selection) {
@@ -50,6 +51,7 @@ export function Inspector({ document, scene, profile, selection, onSelect, onEdi
 
   const { id, leaf } = selection;
   const kind = itemKind(id)!;
+  const question = kind === "image" ? questionWith(document, id) : undefined;
   const edit: ItemEdit = edits[id] ?? {};
   const patch = (change: ItemEdit): void => onEdit((current) => patchEdit(current, id, change));
   const rewrite = REWRITE_LABELS[kind];
@@ -89,11 +91,22 @@ export function Inspector({ document, scene, profile, selection, onSelect, onEdi
           </select>
         </label>
       )}
-      {id === QUESTION_ID && question && (
-        <label className="check">
-          <input type="checkbox" checked={question.keepWithAnswer} onChange={(e) => onQuestion({ keepWithAnswer: e.target.checked })} />
-          השאלה צמודה לתשובה
-        </label>
+      {question && (
+        <>
+          <label className="field">
+            יישור התמונה
+            <select value={question.align} onChange={(e) => onQuestion(question.id, { align: e.target.value as Question["align"] })}>
+              <option value="center">במרכז</option>
+              <option value="right">לימין</option>
+              <option value="left">לשמאל</option>
+            </select>
+          </label>
+          <NumberField label="שורות רווח לפני התשובה" min={0} max={10} step={0.1} value={question.gapLines} onChange={(gapLines) => onQuestion(question.id, { gapLines })} />
+          <label className="check">
+            <input type="checkbox" checked={question.keepWithAnswer} onChange={(e) => onQuestion(question.id, { keepWithAnswer: e.target.checked })} />
+            השאלה צמודה לתשובה
+          </label>
+        </>
       )}
       <div className="inspector-actions">
         {(kind === "glyph" || kind === "word") && (

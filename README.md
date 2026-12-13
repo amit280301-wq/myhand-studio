@@ -2,7 +2,7 @@
 
 A local, single-user web app that turns typed Hebrew, English and math into A4 PDFs in my own handwriting. See [SPEC.md](SPEC.md) for the plan.
 
-**Status: Phase 5.** All three tabs work: "הכתב שלי" (handwriting), "יצירת מסמך" (question, answer, page style) and "סטודיו" (editing on the page, export).
+**Status: Phase 7.** All three tabs work: "הכתב שלי" (handwriting), "יצירת מסמך" (questions cut from a PDF or pasted, answers, page style) and "סטודיו" (editing on the page, export).
 
 ## Commands
 Needs Node 24.

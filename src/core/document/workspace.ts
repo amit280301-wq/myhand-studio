@@ -7,12 +7,14 @@ import type { ImageAsset } from "../layout/scene";
 import type { PageStyle } from "../style/pageStyle";
 import { A4, type Rgb } from "../types";
 import { array, between, boolean, date, number, object, oneOf, string, type Fields } from "../validate";
-import type { PageSettings, Question, StudioDocument } from "./document";
+import type { PageSettings, StudioDocument } from "./document";
 import type { SavedDocument } from "./library";
+import { upgradeDocument } from "./migrate";
+import type { Question, QuestionImage } from "./questions";
 
 const FORMAT = "myhand-workspace";
-/** Bump when the file changes, and convert older files in `parseFile`. */
-const VERSION = 1;
+/** Bump when the file changes. Version 1 had documents with a single question; `upgradeDocument` converts them. */
+const VERSION = 2;
 
 /** Everything the user has in this browser. */
 export interface Workspace {
@@ -43,7 +45,7 @@ export function importWorkspace(json: string): WorkspaceResult {
 function parseFile(data: unknown): Workspace {
   const file = object(data, "file");
   if (file.format !== FORMAT) throw new Error("not a MyHand backup file");
-  if (file.version !== VERSION) throw new Error(`unsupported backup version: ${String(file.version)}`);
+  if (file.version !== VERSION && file.version !== 1) throw new Error(`unsupported backup version: ${String(file.version)}`);
   const workspace = object(file.workspace, "workspace");
   const profiles = list(workspace.profiles, "profiles", parseProfile);
   const pageStyles = list(workspace.pageStyles, "pageStyles", parseStyle);
@@ -127,10 +129,11 @@ function parseSaved(data: unknown, path: string): SavedDocument {
 }
 
 function parseDocument(data: unknown, path: string): StudioDocument {
-  const document = object(data, path);
+  const document = upgradeDocument(object(data, path));
+  const questions = list(document.questions, `${path}.questions`, parseQuestion);
+  if (questions.length === 0) throw new Error(`${path}.questions: expected at least one`);
   return {
-    text: text(document.text, `${path}.text`),
-    question: document.question === null ? null : parseQuestion(document.question, `${path}.question`),
+    questions,
     page: parsePage(document.page, `${path}.page`),
     seed: number(document.seed, `${path}.seed`),
     amount: between(document.amount, 0, 10, `${path}.amount`),
@@ -172,14 +175,29 @@ function parseVariation(data: unknown, path: string): Variation {
 
 function parseQuestion(data: unknown, path: string): Question {
   const question = object(data, path);
-  const crop = object(question.crop, `${path}.crop`);
+  const id = string(question.id, `${path}.id`);
+  if (!/^q\d{1,6}$/.test(id)) throw new Error(`${path}.id: unknown format`);
+  return {
+    id,
+    image: question.image === null ? null : parseQuestionImage(question.image, `${path}.image`),
+    widthFrac: between(question.widthFrac, 0.001, 1, `${path}.widthFrac`),
+    align: oneOf(question.align, ["center", "left", "right"] as const, `${path}.align`),
+    gapLines: between(question.gapLines, 0, 20, `${path}.gapLines`),
+    startOnNewPage: boolean(question.startOnNewPage, `${path}.startOnNewPage`),
+    keepWithAnswer: boolean(question.keepWithAnswer, `${path}.keepWithAnswer`),
+    answer: text(question.answer, `${path}.answer`),
+  };
+}
+
+function parseQuestionImage(data: unknown, path: string): QuestionImage {
+  const image = object(data, path);
+  const crop = object(image.crop, `${path}.crop`);
   const share = (name: string): number => between(crop[name], 0, 1, `${path}.crop.${name}`);
   return {
-    source: parseImage(question.source, `${path}.source`),
+    source: parseImage(image.source, `${path}.source`),
     crop: { x: share("x"), y: share("y"), width: share("width"), height: share("height") },
-    image: parseImage(question.image, `${path}.image`),
-    width: between(question.width, 0.01, 1, `${path}.width`),
-    keepWithAnswer: boolean(question.keepWithAnswer, `${path}.keepWithAnswer`),
+    cropped: parseImage(image.cropped, `${path}.cropped`),
+    ...(image.sourcePage === undefined ? {} : { sourcePage: between(image.sourcePage, 1, 1e5, `${path}.sourcePage`) }),
   };
 }
 

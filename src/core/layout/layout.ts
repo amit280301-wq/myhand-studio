@@ -6,10 +6,10 @@ import { visualOrder, type BidiText } from "./bidi";
 import { parseBlocks, type Block } from "./blocks";
 import { applyMoves } from "./edits";
 import { parseParagraph } from "./inlineMath";
-import { QUESTION_ID } from "./itemId";
+import { imageId, randomKey } from "./itemId";
 import { addMarks, labelMark } from "./marks";
-import { DEFAULT_OPTIONS, isLined, type LayoutOptions } from "./options";
-import { ASCENT, placeQuestion } from "./question";
+import { DEFAULT_OPTIONS, isLined, type LayoutOptions, type QuestionLayout } from "./options";
+import { TEXT_DESCENT, placeQuestion, type QuestionPlacement } from "./question";
 import { DRAWN, type GlyphItem, type LayoutWarning, type Matrix, type PageBackground, type PlaceholderItem, type Scene, type ScenePage } from "./scene";
 import { Shaper, type ShapedPiece, type ShapedWord, type WrittenGlyph } from "./shape";
 import { wrapWords } from "./wrap";
@@ -20,9 +20,8 @@ const LABEL_GAP = 0.8;
 const CIRCLE_GAP = 0.5;
 /** Height of page numbers above the edge of the paper, as a share of the bottom margin. */
 const NUMBER_HEIGHT = 0.4;
-/** What a line of text takes up above and below its baseline, in glyph units, when it meets a tall formula. */
+/** What a line of text takes up above its baseline, in glyph units, when it meets a tall formula. */
 const TEXT_ASCENT = 1.75;
-const TEXT_DESCENT = 0.4;
 /** Air above and below a formula on its own lines, in glyph units. */
 const DISPLAY_PADDING = 0.3;
 /** How much less the hand drifts on lined paper, where it follows the rule. */
@@ -30,9 +29,12 @@ const LINED_DRIFT = 0.3;
 
 const PAPER_ID = "paper";
 
-/** Writes `text` in the given handwriting. Same input, same scene. */
+/**
+ * Writes a text, or questions one under the other: picture, answer, next picture, and so on.
+ * Same input, same scene.
+ */
 export function layoutDocument(
-  text: string,
+  content: string | readonly QuestionLayout[],
   profile: HandwritingProfile,
   overrides: Partial<LayoutOptions> = {},
 ): Scene {
@@ -44,42 +46,13 @@ export function layoutDocument(
 
   const shaper = new Shaper(profile, options);
   const writer = new PageWriter(options);
-  const rowPitch = isLined(options) ? options.linePitch : null;
-  // Page breaks do not count, so adding one changes neither the ids nor the writing.
-  let count = 0;
-  let previous: Block["kind"] | null = null;
-  for (const block of parseBlocks(text)) {
-    if (block.kind === "pagebreak") {
-      writer.breakPage();
-      continue;
+  if (typeof content === "string") writer.write(shapeText(content, "", shaper, options));
+  else {
+    for (const question of content) {
+      const steps = shapeText(question.answer, `${question.id}/`, shaper, options);
+      writer.startQuestion(question, steps);
+      writer.write(steps);
     }
-    const key = `${count++}`;
-    const id = `b${key}`;
-    if (block.kind !== "gap" && previous !== null && previous !== "gap") writer.spaceParagraph();
-    previous = block.kind;
-    if (block.kind === "gap") {
-      writer.skipLine();
-      continue;
-    }
-    if (block.kind === "display") {
-      writer.writeDisplay(shaper.display(block.source, key, rowPitch, `${id}/m0`), `${id}/m0`);
-      continue;
-    }
-    let indent = 0;
-    let labelLine: Line | null = null;
-    if (block.kind === "section") {
-      const label = parseParagraph(block.label);
-      const words = shaper.shape(label, `${key}/label`, `${id}/L`, width);
-      const gap = LABEL_GAP + (labelMark(options, `${id}/L0`) === "circle" ? CIRCLE_GAP : 0);
-      indent = Math.min(width / 2, Math.max(options.sectionIndent, lineWidth(words) + gap * glyphSize));
-      labelLine = { bidi: label.bidi, words, right };
-    }
-    const paragraph = parseParagraph(block.text);
-    const words = shaper.shape(paragraph, key, `${id}/w`, width - indent);
-    const ranges = wrapWords(words.map((w) => w.width), words.map((w) => w.gap), width - indent);
-    const lines = ranges.map(({ start, end }): Line => ({ bidi: paragraph.bidi, words: words.slice(start, end), right: right - indent }));
-    if (labelLine) writer.writeLine(lines[0] ? [labelLine, lines[0]] : [labelLine]);
-    lines.slice(labelLine ? 1 : 0).forEach((line) => writer.writeLine([line]));
   }
   // Numbers have their own shaper: turning them on must not change the variants in the text.
   const numbers = new Shaper(profile, options);
@@ -95,7 +68,7 @@ export function layoutDocument(
     [...counts].map(([char, count]) => ({ kind, char, count }));
   return {
     ink: options.ink,
-    images: sceneImages(options),
+    images: sceneImages(content, options),
     pages: writer.pages,
     warnings: [
       ...warnings("missing-glyph", sumCounts(shaper.missing, numbers.missing)),
@@ -105,16 +78,99 @@ export function layoutDocument(
   };
 }
 
+/** What the writer does one after the other. */
+type Step =
+  | { kind: "pagebreak" }
+  /** A blank line. */
+  | { kind: "gap" }
+  /** The space between two paragraphs. */
+  | { kind: "space" }
+  /** Parts that share a baseline. */
+  | { kind: "line"; parts: Line[] }
+  | { kind: "display"; id: string; box: MathBox };
+
+/** Everything in a text but its place on the pages. `prefix` starts the ids of the items. */
+function shapeText(text: string, prefix: string, shaper: Shaper, options: LayoutOptions): Step[] {
+  const { page, margins, glyphSize } = options;
+  const right = page.width - margins.right;
+  const width = right - margins.left;
+  const rowPitch = isLined(options) ? options.linePitch : null;
+  const steps: Step[] = [];
+  // Page breaks do not count, so adding one changes neither the ids nor the writing.
+  let count = 0;
+  let previous: Block["kind"] | null = null;
+  for (const block of parseBlocks(text)) {
+    if (block.kind === "pagebreak") {
+      steps.push({ kind: "pagebreak" });
+      continue;
+    }
+    const key = randomKey(`${prefix}${count}`);
+    const id = `${prefix}b${count++}`;
+    if (block.kind !== "gap" && previous !== null && previous !== "gap") steps.push({ kind: "space" });
+    previous = block.kind;
+    if (block.kind === "gap") {
+      steps.push({ kind: "gap" });
+      continue;
+    }
+    if (block.kind === "display") {
+      const box = fitDisplay(shaper.display(block.source, key, rowPitch, `${id}/m0`), options);
+      if (box.parts.length > 0) steps.push({ kind: "display", id: `${id}/m0`, box });
+      continue;
+    }
+    let indent = 0;
+    let labelLine: Line | null = null;
+    if (block.kind === "section") {
+      const label = parseParagraph(block.label);
+      const words = shaper.shape(label, `${key}/label`, `${id}/L`, width);
+      const gap = LABEL_GAP + (labelMark(options, `${id}/L0`) === "circle" ? CIRCLE_GAP : 0);
+      indent = Math.min(width / 2, Math.max(options.sectionIndent, lineWidth(words) + gap * glyphSize));
+      labelLine = { bidi: label.bidi, words, right };
+    }
+    const paragraph = parseParagraph(block.text);
+    const words = shaper.shape(paragraph, key, `${id}/w`, width - indent);
+    const ranges = wrapWords(words.map((w) => w.width), words.map((w) => w.gap), width - indent);
+    const lines = ranges.map(({ start, end }): Line => ({ bidi: paragraph.bidi, words: words.slice(start, end), right: right - indent }));
+    if (labelLine) steps.push({ kind: "line", parts: lines[0] ? [labelLine, lines[0]] : [labelLine] });
+    for (const line of lines.slice(labelLine ? 1 : 0)) steps.push({ kind: "line", parts: [line] });
+  }
+  return steps;
+}
+
+/** Makes a formula small enough for a page. */
+function fitDisplay(formula: MathBox, { page, margins, linePitch }: LayoutOptions): MathBox {
+  const room = { width: page.width - margins.left - margins.right, height: page.height - margins.top - margins.bottom };
+  return shrinkToFit(formula, room.width, Math.max(linePitch, room.height - linePitch));
+}
+
+interface Extent {
+  ascent: number;
+  descent: number;
+}
+
+/** What a row needs above and below its baseline. Plain text asks for nothing: it always fits a line. */
+function rowExtent(step: Extract<Step, { kind: "line" | "display" }>, glyphSize: number): Extent {
+  if (step.kind === "display") {
+    const padding = DISPLAY_PADDING * glyphSize;
+    return { ascent: step.box.ascent + padding, descent: step.box.descent + padding };
+  }
+  const maths = step.parts.flatMap((part) => part.words).flatMap((word) => word.pieces).filter((piece) => piece.kind === "math");
+  return {
+    ascent: Math.max(0, ...maths.map(({ box }) => box.ascent)),
+    descent: Math.max(0, ...maths.map(({ box }) => box.descent)),
+  };
+}
+
 function sumCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): Map<string, number> {
   const sum = new Map(a);
   for (const [char, count] of b) sum.set(char, (sum.get(char) ?? 0) + count);
   return sum;
 }
 
-function sceneImages({ background, backgroundImage, question }: LayoutOptions): Scene["images"] {
+function sceneImages(content: string | readonly QuestionLayout[], { background, backgroundImage }: LayoutOptions): Scene["images"] {
+  const pictures = typeof content === "string" ? [] : content.flatMap(({ id, image }) => (image ? [[imageId(id), image.cropped] as const] : []));
   return {
     ...(background === "image" && backgroundImage ? { [PAPER_ID]: backgroundImage } : {}),
-    ...(question ? { [QUESTION_ID]: question.image } : {}),
+    ...Object.fromEntries(pictures),
   };
 }
 
@@ -148,11 +204,51 @@ class PageWriter {
     const { page, margins, linePitch } = options;
     this.#linesPerPage = Math.max(1, Math.floor((page.height - margins.bottom - margins.top) / linePitch) + 1);
     this.#addPage();
-    this.#placeQuestion();
+  }
+
+  write(steps: readonly Step[]): void {
+    for (const step of steps) {
+      switch (step.kind) {
+        case "pagebreak": this.#breakPage(); break;
+        case "gap": this.#skipLine(); break;
+        case "space": this.#spaceParagraph(); break;
+        default: this.#writeStep(step);
+      }
+    }
+  }
+
+  /** Makes room for the next question and draws its picture. `answer` is written afterwards. */
+  startQuestion(question: QuestionLayout, answer: readonly Step[]): void {
+    const { margins, linePitch, glyphSize } = this.#options;
+    if (question.startOnNewPage && !this.#fresh) this.#addPage();
+    if (!question.image) return this.#skipLine();
+    const first = answer.find((step) => step.kind !== "gap" && step.kind !== "space");
+    const firstLine = first && first.kind !== "pagebreak" ? rowExtent(first, glyphSize) : null;
+    const place = (): QuestionPlacement | null =>
+      placeQuestion(question, question.image!.cropped, { fresh: this.#fresh, y: this.#taken }, firstLine, this.#options);
+    let placement = place();
+    if (!placement) {
+      this.#addPage();
+      placement = place()!; // always fits a page of its own
+    }
+    this.pages.at(-1)!.items.push(placement.item);
+    // Writing never goes back up over the previous answer, even if the picture was moved there.
+    const line = Math.max(this.#line, placement.line);
+    this.#room = Math.min(margins.top + line * linePitch - placement.bottom, this.#room + (line - this.#line) * linePitch);
+    this.#line = line;
+  }
+
+  get #fresh(): boolean {
+    return this.#line === 0 && this.pages.at(-1)!.items.length === 0;
+  }
+
+  /** Where the free part of the page begins. */
+  get #taken(): number {
+    return this.#options.margins.top + this.#line * this.#options.linePitch - this.#room;
   }
 
   /** Starts a new page, also when this one is empty. */
-  breakPage(): void {
+  #breakPage(): void {
     this.#addPage();
     this.pages.at(-1)!.startedBy = this.#breaks++;
   }
@@ -165,11 +261,11 @@ class PageWriter {
   }
 
   /** Leaves a blank line, except at the top of a page. */
-  skipLine(): void {
+  #skipLine(): void {
     if (this.#line > 0) this.#advance(1);
   }
 
-  spaceParagraph(): void {
+  #spaceParagraph(): void {
     const { paragraphSpacing } = this.#options;
     if (this.#line > 0) this.#advance(isLined(this.#options) ? Math.round(paragraphSpacing) : paragraphSpacing);
   }
@@ -179,36 +275,17 @@ class PageWriter {
     this.#room += lines * this.#options.linePitch;
   }
 
-  /** The text starts on the first free line under the question. */
-  #placeQuestion(): void {
-    const { margins, linePitch, glyphSize } = this.#options;
-    const placement = placeQuestion(this.#options);
-    if (!placement) return;
-    const { box, bottom } = placement;
-    this.pages[0]!.items.push({ kind: "image", id: QUESTION_ID, image: QUESTION_ID, box });
-    this.#line = Math.max(0, Math.ceil((bottom + ASCENT * glyphSize - margins.top) / linePitch));
-    this.#room = margins.top + this.#line * linePitch - bottom;
-  }
-
-  /** Writes parts that share a baseline. */
-  writeLine(parts: readonly Line[]): void {
-    const maths = parts.flatMap((part) => part.words).flatMap((word) => word.pieces).filter((piece) => piece.kind === "math");
-    const ascent = Math.max(0, ...maths.map(({ box }) => box.ascent));
-    const descent = Math.max(0, ...maths.map(({ box }) => box.descent));
+  /** A formula on its own lines goes on one page, all of it. */
+  #writeStep(step: Extract<Step, { kind: "line" | "display" }>): void {
+    const { page, margins, glyphSize, mathAlign } = this.#options;
+    const { ascent, descent } = rowExtent(step, glyphSize);
     this.#writeRow(ascent, descent, (baselineAt) => {
-      for (const part of parts) this.#writePart(part, baselineAt);
-    });
-  }
-
-  /** Writes a formula on its own lines, all of it on one page. */
-  writeDisplay(formula: MathBox, id: string): void {
-    const { page, margins, linePitch, glyphSize, mathAlign } = this.#options;
-    const room = { width: page.width - margins.left - margins.right, height: page.height - margins.top - margins.bottom };
-    const box = shrinkToFit(formula, room.width, Math.max(linePitch, room.height - linePitch));
-    if (box.parts.length === 0) return;
-    const padding = DISPLAY_PADDING * glyphSize;
-    const x = margins.left + (mathAlign === "center" ? (room.width - box.width) / 2 : 0);
-    this.#writeRow(box.ascent + padding, box.descent + padding, (baselineAt) => {
+      if (step.kind === "line") {
+        for (const part of step.parts) this.#writePart(part, baselineAt);
+        return;
+      }
+      const { box, id } = step;
+      const x = margins.left + (mathAlign === "center" ? (page.width - margins.left - margins.right - box.width) / 2 : 0);
       this.#placeMath(box, id, this.#word++, x, baselineAt(x), this.pages.at(-1)!);
     });
   }

@@ -12,16 +12,24 @@ export interface Variation {
   ink: number;
 }
 
-/** Picture at the top of the first page. */
-export interface QuestionOptions {
-  image: ImageAsset;
-  /** Share of the writing width, 0..1. */
-  width: number;
+/** What the layout has to know about a question: its picture, and the answer written under it. */
+export interface QuestionLayout {
+  /** "q1", "q2", ...: the start of the ids of its items. Stays the same when questions are reordered. */
+  id: string;
+  /** Only the cropped picture reaches the scene and the exported files. */
+  image: { cropped: ImageAsset } | null;
+  /** Width of the picture as a share of the page, 0..1. */
+  widthFrac: number;
+  align: "center" | "left" | "right";
+  /** Free lines between the picture and the answer. On lined paper, the answer starts on the nearest rule. */
+  gapLines: number;
+  startOnNewPage: boolean;
   /**
    * The answer follows the picture wherever it is moved, and starts on the same page.
    * Otherwise the picture moves freely and the text stays where it is.
    */
-  keepWithAnswer?: boolean;
+  keepWithAnswer: boolean;
+  answer: string;
 }
 
 export interface LayoutOptions {
@@ -30,7 +38,6 @@ export interface LayoutOptions {
   background: "blank" | "ruled" | "grid" | "image";
   /** Paper for the "image" background; without it the page is blank. */
   backgroundImage: ImageAsset | null;
-  question: QuestionOptions | null;
   /** Distance between baselines, in points. */
   linePitch: number;
   /** Extra space between paragraphs, in lines. Whole lines on ruled and grid paper, to stay on the rules. */
@@ -73,7 +80,6 @@ export const DEFAULT_OPTIONS: LayoutOptions = {
   margins: { top: 62, right: 48, bottom: 48, left: 44 },
   background: "ruled",
   backgroundImage: null,
-  question: null,
   linePitch: 25,
   paragraphSpacing: 0,
   sectionIndent: 21,

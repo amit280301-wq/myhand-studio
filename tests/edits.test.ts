@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { createDocument, createQuestion, documentOptions, withQuestion, type StudioDocument } from "../src/core/document/document";
-import { rebaseEdits, withText } from "../src/core/document/rebase";
+import { createDocument, documentOptions } from "../src/core/document/document";
+import { createQuestion, questionImage, updateQuestion } from "../src/core/document/questions";
+import { rebaseEdits } from "../src/core/document/rebase";
 import { itemBox } from "../src/core/geometry/sceneBox";
 import { createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
 import { boxCenter, moveItem, patchEdit, regenerate, resetEdits, type Edits } from "../src/core/layout/edits";
-import { QUESTION_ID, defaultTarget, isWithin, itemKind, selectableLevels } from "../src/core/layout/itemId";
+import { defaultTarget, isWithin, itemKind, selectableLevels } from "../src/core/layout/itemId";
 import { layoutDocument } from "../src/core/layout/layout";
 import { HIGHLIGHT_COLOR, toggleHighlight } from "../src/core/layout/marks";
 import { DEFAULT_OPTIONS, type LayoutOptions } from "../src/core/layout/options";
-import { placeQuestion, settleQuestion } from "../src/core/layout/question";
-import { DRAWN, paintOrder, type GlyphItem, type HighlightItem, type ImageAsset, type Scene, type SceneItem } from "../src/core/layout/scene";
+import { settlePicture } from "../src/core/layout/question";
+import { DRAWN, paintOrder, type GlyphItem, type HighlightItem, type ImageAsset, type ImageItem, type Scene, type SceneItem } from "../src/core/layout/scene";
 import { canSwapVariant, hitTest, selectionBox, selectionText, swapVariants } from "../src/core/layout/selection";
 
 const profile = createDemoProfile("demo", "2026-01-01T00:00:00.000Z");
@@ -23,6 +24,7 @@ const marks = (scene: Scene): GlyphItem[] => all(scene).filter((item) => item.ki
 const box = (scene: Scene, id: string) => selectionBox(scene.pages[0]!, id)!;
 const picture: ImageAsset = { mime: "image/png", data: new Uint8Array([1]), width: 400, height: 200 };
 const plain = write({});
+const PICTURE_ID = "q1/image";
 
 describe("item ids", () => {
   it("are unique and name the place in the text", () => {
@@ -39,7 +41,9 @@ describe("item ids", () => {
     expect(selectableLevels("b2/m0/p2")).toEqual(["b2/m0", "b2/m0/p2"]);
     expect(defaultTarget("b1/w1/m0/p2")).toBe("b1/w1/m0");
     expect(defaultTarget("b0/w2/c1")).toBe("b0/w2");
-    expect(defaultTarget(QUESTION_ID)).toBe(QUESTION_ID);
+    expect(defaultTarget(PICTURE_ID)).toBe(PICTURE_ID);
+    expect(itemKind(PICTURE_ID)).toBe("image");
+    expect(selectableLevels("q2/b2/m0/p2")).toEqual(["q2/b2/m0", "q2/b2/m0/p2"]);
   });
 
   it("are found by clicking", () => {
@@ -121,7 +125,7 @@ describe("variants and local seeds", () => {
     expect(outside(write(edits), id)).toEqual(outside(plain, id));
     const word = write(swapVariants({}, plain, profile, "b0/w1"));
     variantOf(word, "b0/w1").forEach((variant, i) => expect(variant).not.toBe(variantOf(plain, "b0/w1")[i]));
-    expect(canSwapVariant(plain, profile, QUESTION_ID)).toBe(false);
+    expect(canSwapVariant(plain, profile, PICTURE_ID)).toBe(false);
     // Rewriting lets go of the chosen variants.
     expect(regenerate({ [id]: { variant: "x" } }, "b0/w1")).toEqual({ "b0/w1": { regen: 1 } });
   });
@@ -183,43 +187,43 @@ describe("academic marks", () => {
 });
 
 describe("question picture", () => {
-  const options = (edits: Edits, keepWithAnswer: boolean, image = picture): LayoutOptions => ({
-    ...DEFAULT_OPTIONS,
-    question: { image, width: 0.5, keepWithAnswer },
-    edits,
-  });
-  const firstLine = (o: LayoutOptions): number => box(layoutDocument("שלום", profile, o), "b0").minY;
+  const draw = (edits: Edits, keepWithAnswer: boolean, image = picture): Scene =>
+    layoutDocument([{ ...createQuestion("q1", "שלום"), image: questionImage(image), widthFrac: 0.45, keepWithAnswer }], profile, { edits });
+  const pictureIn = (scene: Scene): ImageItem => all(scene).find((item) => item.kind === "image")!;
+  const firstLine = (scene: Scene): number => box(scene, "q1/b0").minY;
 
   it("takes the answer along when they are kept together", () => {
-    const moved = { [QUESTION_ID]: { dy: 100 } };
-    expect(firstLine(options(moved, true)) - firstLine(options({}, true))).toBeCloseTo(100);
-    expect(firstLine(options(moved, false))).toBeCloseTo(firstLine(options({}, false)));
-    expect(placeQuestion(options(moved, false))!.box.minY).toBeCloseTo(placeQuestion(options({}, false))!.box.minY + 100);
+    const moved = { [PICTURE_ID]: { dy: 100 } };
+    expect(firstLine(draw(moved, true)) - firstLine(draw({}, true))).toBeCloseTo(100);
+    expect(firstLine(draw(moved, false))).toBeCloseTo(firstLine(draw({}, false)));
+    expect(pictureIn(draw(moved, false)).box.minY).toBeCloseTo(pictureIn(draw({}, false)).box.minY + 100);
   });
 
   it("leaves room for the answer under a tall picture", () => {
     const tall = { ...picture, width: 100, height: 1000 };
-    const scene = (keep: boolean) => layoutDocument("שלום", profile, options({}, keep, tall));
-    expect(scene(false).pages).toHaveLength(2);
-    expect(scene(true).pages).toHaveLength(1);
+    expect(draw({}, false, tall).pages).toHaveLength(2);
+    expect(draw({}, true, tall).pages).toHaveLength(1);
   });
 
   it("is resized, stays on the page, and can be moved back at once", () => {
+    const { width } = DEFAULT_OPTIONS.page;
     const widthOf = (edits: Edits): number => {
-      const { minX, maxX } = placeQuestion(options(edits, false))!.box;
+      const { minX, maxX } = pictureIn(draw(edits, false)).box;
       return maxX - minX;
     };
-    expect(widthOf({ [QUESTION_ID]: { scale: 1.5 } })).toBeCloseTo(1.5 * widthOf({}));
-    const far = options({ [QUESTION_ID]: { dx: 5000 } }, false);
-    expect(placeQuestion(far)!.box.maxX).toBeCloseTo(far.page.width);
-    const back = options(moveItem(settleQuestion(far), QUESTION_ID, { dx: -10 }), false);
-    expect(placeQuestion(back)!.box.maxX).toBeCloseTo(far.page.width - 10, 2);
+    expect(widthOf({ [PICTURE_ID]: { scale: 1.5 } })).toBeCloseTo(1.5 * widthOf({}));
+    const far = { [PICTURE_ID]: { dx: 5000 } };
+    expect(pictureIn(draw(far, false)).box.maxX).toBeCloseTo(width);
+    const back = moveItem(settlePicture(far, draw(far, false), PICTURE_ID), PICTURE_ID, { dx: -10 });
+    expect(pictureIn(draw(back, false)).box.maxX).toBeCloseTo(width - 10, 2);
   });
 
   it("starts afresh with another picture", () => {
-    const document: StudioDocument = { ...createDocument("א"), question: createQuestion(picture), edits: { [QUESTION_ID]: { dx: 9 }, b0: { dx: 1 } } };
-    expect(withQuestion(document, { ...document.question!, width: 0.5 }).edits).toEqual(document.edits);
-    expect(withQuestion(document, createQuestion({ ...picture })).edits).toEqual({ b0: { dx: 1 } });
+    const image = questionImage(picture);
+    const document = { ...createDocument(), questions: [{ ...createQuestion("q1", "א"), image }], edits: { [PICTURE_ID]: { dx: 9 }, "q1/b0": { dx: 1 } } };
+    expect(updateQuestion(document, "q1", { widthFrac: 0.5 }).edits).toEqual(document.edits);
+    expect(updateQuestion(document, "q1", { image: { ...image, crop: { x: 0, y: 0, width: 0.5, height: 1 } } }).edits).toEqual(document.edits);
+    expect(updateQuestion(document, "q1", { image: questionImage({ ...picture }) }).edits).toEqual({ "q1/b0": { dx: 1 } });
     expect(documentOptions(document).edits).toBe(document.edits);
   });
 });
@@ -241,9 +245,11 @@ describe("edits while the text changes", () => {
     expect(rebaseEdits({ [id]: edit }, before, after)).toEqual({ [expected]: edit });
   });
 
-  it("go away with their item, but the question stays", () => {
-    const document = { ...createDocument("אחת\nשתיים"), edits: { b1: edit, "b0/w0": edit, [QUESTION_ID]: edit } };
-    expect(withText(document, "אחת").edits).toEqual({ "b0/w0": edit, [QUESTION_ID]: edit });
-    expect(withText(document, "משהו אחר לגמרי\nועוד\nועוד אחד").edits).toEqual({ [QUESTION_ID]: edit });
+  it("go away with their item, but pictures and other questions stay", () => {
+    const others = { [PICTURE_ID]: edit, "q2/b1": edit, "q10/b1": edit };
+    const questions = [createQuestion("q1", "אחת\nשתיים"), createQuestion("q2", "אחת\nשתיים"), createQuestion("q10", "אחת\nשתיים")];
+    const document = { ...createDocument(), questions, edits: { "q1/b1": edit, "q1/b0/w0": edit, ...others } };
+    expect(updateQuestion(document, "q1", { answer: "אחת" }).edits).toEqual({ "q1/b0/w0": edit, ...others });
+    expect(updateQuestion(document, "q1", { answer: "משהו אחר לגמרי\nועוד\nועוד אחד" }).edits).toEqual(others);
   });
 });

@@ -1,11 +1,11 @@
 import { useState } from "react";
-import { documentOptions, type StudioDocument } from "../../core/document/document";
-import { addBlankPage, breakBefore, breakOfEmptyPage, removeBreak } from "../../core/document/pageBreaks";
-import { withText } from "../../core/document/rebase";
+import { layoutStudioDocument, type StudioDocument } from "../../core/document/document";
+import { breakOfEmptyPage, withBlankPage, withBreakBefore, withoutBreak } from "../../core/document/pageBreaks";
+import { questionWith, updateQuestion } from "../../core/document/questions";
 import { moveItem, type Edits, type ItemEdit } from "../../core/layout/edits";
-import { QUESTION_ID } from "../../core/layout/itemId";
-import { DEFAULT_OPTIONS, type Variation } from "../../core/layout/options";
-import { settleQuestion } from "../../core/layout/question";
+import { itemKind, questionOf } from "../../core/layout/itemId";
+import type { Variation } from "../../core/layout/options";
+import { settlePicture } from "../../core/layout/question";
 import { selectionBox } from "../../core/layout/selection";
 import { Slider } from "../components/Slider";
 import { MissingGlyphs } from "../document/MissingGlyphs";
@@ -26,11 +26,15 @@ const VARIATION_LABELS: readonly (readonly [keyof Variation, string])[] = [
   ["ink", "עוצמת דיו"],
 ];
 
+const START = { page: 0, selection: null, question: null } as const;
+
 interface View {
   documentId: string;
   /** "selection": wherever the selected item is. */
   page: number | "selection";
   selection: Selection | null;
+  /** Whose answer is in the text field; null: the one that is selected or on the page. */
+  question: string | null;
 }
 
 interface Props {
@@ -41,10 +45,10 @@ interface Props {
 
 export function StudioPage({ id, document, onUpdate }: Props) {
   const { scene, profile, error } = useScene(document);
-  const [stored, setView] = useState<View>({ documentId: id, page: 0, selection: null });
+  const [stored, setView] = useState<View>({ documentId: id, ...START });
   if (!profile || !scene) return <p className={error ? "notice notice-error" : "notice"}>{error ?? "טוען…"}</p>;
 
-  const view: View = stored.documentId === id ? stored : { documentId: id, page: 0, selection: null };
+  const view: View = stored.documentId === id ? stored : { documentId: id, ...START };
   const change = (next: Partial<View>): void => setView({ ...view, ...next });
   // The text may have changed since the item was selected.
   const found = view.selection ? scene.pages.findIndex((page) => selectionBox(page, view.selection!.id)) : -1;
@@ -56,11 +60,16 @@ export function StudioPage({ id, document, onUpdate }: Props) {
   const edit = (change: (edits: Edits) => Edits): void => onUpdate((d) => ({ ...d, edits: change(d.edits) }));
   const move = (item: string, by: ItemEdit): void =>
     onUpdate((d) => {
-      const edits = item === QUESTION_ID ? settleQuestion({ ...DEFAULT_OPTIONS, ...documentOptions(d) }) : d.edits;
+      const edits = itemKind(item) === "image" ? settlePicture(d.edits, layoutStudioDocument(d, profile), item) : d.edits;
       return { ...d, edits: moveItem(edits, item, by) };
     });
-  const setText = (change: (text: string) => string): void => onUpdate((d) => withText(d, change(d.text)));
-  const block = /^b(\d+)/.exec(selection?.id ?? "")?.[1];
+  const { questions } = document;
+  const onPage = page.items.map((item) => questionOf(item.id)).find((found) => found !== null);
+  const edited =
+    questions.find((question) => question.id === view.question) ??
+    (selection && questionWith(document, selection.id)) ??
+    questions.find((question) => question.id === onPage) ??
+    questions[0]!;
   const emptyBreak = breakOfEmptyPage(scene.pages, current);
   return (
     <div className="studio">
@@ -71,23 +80,34 @@ export function StudioPage({ id, document, onUpdate }: Props) {
           scene={scene}
           profile={profile}
           selection={selection}
-          onSelect={(next) => change({ selection: next })}
+          onSelect={(next) => change({ selection: next, question: null })}
           onEdit={edit}
-          onQuestion={(next) => onUpdate((d) => ({ ...d, question: d.question && { ...d.question, ...next } }))}
+          onQuestion={(question, next) => onUpdate((d) => updateQuestion(d, question, next))}
         />
-        <label className="studio-text">
-          <span>טקסט</span>
+        <div className="studio-text">
+          {questions.length > 1 ? (
+            <select aria-label="התשובה לעריכה" value={edited.id} onChange={(e) => change({ question: e.target.value })}>
+              {questions.map((question, i) => (
+                <option key={question.id} value={question.id}>
+                  התשובה לשאלה {i + 1}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>טקסט</span>
+          )}
           <textarea
             dir="rtl"
-            value={document.text}
+            aria-label="טקסט התשובה"
+            value={edited.answer}
             onChange={(e) => {
-              change({ selection: null });
               const { value } = e.target;
-              setText(() => value);
+              change({ selection: null, question: edited.id });
+              onUpdate((d) => updateQuestion(d, edited.id, { answer: value }));
             }}
             spellCheck={false}
           />
-        </label>
+        </div>
         <MissingGlyphs warnings={scene.warnings} profileName={profile.name} />
         <div className="seed-row">
           <Slider label="זרע אקראי" min={1} max={200} step={1} value={document.seed} format={String} onChange={(seed) => set({ seed })} />
@@ -118,16 +138,16 @@ export function StudioPage({ id, document, onUpdate }: Props) {
           scene={scene}
           current={current}
           pageNumbers={document.page.pageNumbers}
-          onSelect={(index) => change({ page: index })}
+          onSelect={(index) => change({ page: index, question: null })}
           onAddBlank={() => {
-            setText(addBlankPage);
+            onUpdate(withBlankPage);
             change({ page: scene.pages.length });
           }}
           onBreakBefore={
-            block === undefined
+            !selection
               ? null
               : () => {
-                  setText((text) => breakBefore(text, Number(block)));
+                  onUpdate((d) => withBreakBefore(d, selection.id));
                   change({ page: "selection" });
                 }
           }
@@ -135,7 +155,7 @@ export function StudioPage({ id, document, onUpdate }: Props) {
             emptyBreak === null
               ? null
               : () => {
-                  setText((text) => removeBreak(text, emptyBreak));
+                  onUpdate((d) => withoutBreak(d, emptyBreak));
                   change({ page: Math.max(0, current - 1) });
                 }
           }
@@ -148,7 +168,7 @@ export function StudioPage({ id, document, onUpdate }: Props) {
             images={scene.images}
             label={`עמוד ${current + 1}`}
             selection={selection}
-            onSelect={(next) => change({ page: current, selection: next })}
+            onSelect={(next) => change({ page: current, selection: next, question: null })}
             onMove={move}
           />
           <figcaption>

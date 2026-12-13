@@ -60,7 +60,13 @@ export function drawScenePage(
   }
   context.stroke();
   for (const item of paintOrder(items)) {
-    if (item.kind === "image") drawImage(item.image, item.box);
+    if (item.kind === "image") {
+      const { minX, minY, maxX, maxY } = item.box;
+      // No rules may show through a transparent picture.
+      context.fillStyle = "#fff";
+      context.fillRect(minX, minY, maxX - minX, maxY - minY);
+      drawImage(item.image, item.box);
+    }
     if (item.kind !== "glyph" && item.kind !== "highlight") continue;
     context.fillStyle = cssColor(item.kind === "highlight" ? item.color : ink);
     context.globalAlpha = item.opacity;

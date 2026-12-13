@@ -9,7 +9,7 @@ import { parseMath, unknownCommands } from "../math/parser";
 import { createRng, hashString, type Rng } from "../random/prng";
 import { MATH_CHAR, directionAt, findWords, mirroredAt, type BidiText } from "./bidi";
 import type { Paragraph } from "./inlineMath";
-import { lineage } from "./itemId";
+import { lineage, randomKey } from "./itemId";
 import type { LayoutOptions } from "./options";
 
 /** A character with its variant and jitter chosen, but not its position. */
@@ -116,7 +116,7 @@ export class Shaper {
    */
   #rewriter(ids: readonly string[]): Shaper | null {
     const { seed, edits } = this.#options;
-    const bumps = ids.flatMap((id) => (edits[id]?.regen ? [`${id}:${edits[id].regen}`] : []));
+    const bumps = ids.flatMap((id) => (edits[id]?.regen ? [`${randomKey(id)}:${edits[id].regen}`] : []));
     return bumps.length > 0 ? new Shaper(this.#profile, { ...this.#options, seed: hashString(`${seed}/${bumps.join("|")}`) }) : null;
   }
 

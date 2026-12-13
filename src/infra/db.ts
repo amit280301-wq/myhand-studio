@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction } from "idb";
-import type { StudioDocument } from "../core/document/document";
+import { withDefaults, type StoredDocument } from "../core/document/document";
 import { saveNew, type SavedDocument } from "../core/document/library";
 import type { HandwritingProfile } from "../core/handwriting/types";
 import type { PageStyle } from "../core/style/pageStyle";
@@ -29,8 +29,8 @@ export const db = (): Promise<IDBPDatabase<Schema>> =>
           // Version 2 had a single document without a name, in a store that is no longer part of the schema.
           const old = database as unknown as IDBPDatabase;
           const stored = transaction as unknown as IDBPTransaction<unknown, string[], "versionchange">;
-          const current = (await stored.objectStore("documents").get("current")) as StudioDocument | undefined;
-          if (current) await saved.put(saveNew("first", "המסמך הראשון שלי", current, new Date().toISOString()));
+          const current = (await stored.objectStore("documents").get("current")) as StoredDocument | undefined;
+          if (current) await saved.put(saveNew("first", "המסמך הראשון שלי", withDefaults(current), new Date().toISOString()));
           old.deleteObjectStore("documents");
         }
       }

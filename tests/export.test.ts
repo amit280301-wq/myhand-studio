@@ -25,11 +25,12 @@ function redImage(): ImageAsset {
 /** A scene with a picture at a known place, to catch flipped axes. */
 function withImage(scene: Scene): Scene {
   const box = { minX: 100, minY: 600, maxX: 200, maxY: 650 };
+  const edit = { dx: 0, dy: 0, scale: 1 };
   const [first, ...rest] = scene.pages;
   return {
     ...scene,
     images: { red: redImage() },
-    pages: [{ ...first!, items: [{ kind: "image", id: "i", image: "red", box }, ...first!.items] }, ...rest],
+    pages: [{ ...first!, items: [{ kind: "image", id: "i", image: "red", box, edit }, ...first!.items] }, ...rest],
   };
 }
 

@@ -105,7 +105,7 @@ export function useLibrary(): { library: Library | null; error: string | null } 
         void track(store.saveActiveDocument(activeId));
       },
       // Paper, pen and variation carry over: they belong to the writer more than to the document.
-      create: () => add(NEW_NAME, { ...active().document, text: "", question: null, edits: {} }),
+      create: () => add(NEW_NAME, { ...active().document, questions: createDocument().questions, edits: {} }),
       duplicate: () => add(`${active().name} (עותק)`, active().document),
       remove: () => {
         const { id } = active();
@@ -114,7 +114,7 @@ export function useLibrary(): { library: Library | null; error: string | null } 
         unsaved.current.delete(id);
         if (rest.length === 0) {
           // There is always a document to work with.
-          rest.push(saveNew(crypto.randomUUID(), NEW_NAME, createDocument(""), now()));
+          rest.push(saveNew(crypto.randomUUID(), NEW_NAME, createDocument(), now()));
           writes.push(store.saveDocument(rest[0]!));
         }
         apply({ documents: rest, activeId: rest[0]!.id });

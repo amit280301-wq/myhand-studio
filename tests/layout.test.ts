@@ -167,3 +167,42 @@ describe("missing glyphs", () => {
     expect(layoutDocument("א 1", bare).warnings).toEqual([{ kind: "missing-glyph", char: "1", count: 1 }]);
   });
 });
+
+describe("English in brackets inside Hebrew", () => {
+  /** Every line of the first page as seen from left to right, with `_` between words. */
+  const seen = (text: string, width: number): string[] => {
+    const scene = layoutDocument(text, profile, { variation: uniformVariation(0), margins: { ...margins, left: RIGHT - width } });
+    const byLine = new Map<number, GlyphItem[]>();
+    for (const g of glyphs(scene)) byLine.set(g.line, [...(byLine.get(g.line) ?? []), g]);
+    return [...byLine.values()].map(drawn);
+  };
+
+  it("keeps each bracket on its side of the phrase, wherever the line breaks", () => {
+    const text = "לפי המשפט (Central Limit Theorem) נקבל";
+    const opened = new Set<string>();
+    for (let width = 70; width < 420; width += 5) {
+      const lines = seen(text, width).filter((line) => /[A-Za-z]/.test(line)).map((line) => line.replace(/[א-ת]/g, ""));
+      // Read line by line, the phrase is what was typed, with every bracket facing its words.
+      expect(lines.join("")).toBe("(CentralLimitTheorem)");
+      opened.add(lines[0]!);
+    }
+    expect(opened).toEqual(new Set(["(Central", "(CentralLimit", "(CentralLimitTheorem)"]));
+  });
+
+  it("also does so with a formula or a comma in the phrase", () => {
+    for (const text of ["לפי (the rate λ = 3 per hour) נקבל", "לפי (first, second and third) נקבל"]) {
+      const typed = /\(.*\)/.exec(text)![0].replace(/ /g, "");
+      for (let width = 70; width < 300; width += 10) {
+        expect(seen(text, width).map((line) => line.replace(/[א-ת]/g, "")).join("")).toBe(typed);
+      }
+    }
+  });
+
+  it.each([
+    ["לפי (Central Limit Theorem), נקבל", "לבקנ ,(Central Limit Theorem) יפל"],
+    ["לפי (Limit Theorem) (first case) נקבל", "לבקנ (first case) (Limit Theorem) יפל"],
+    ["לפי Little's law (a known result) נקבל", "לבקנ Little's law (a known result) יפל"],
+    ["לפי (ראו Limit Theorem) נקבל", "לבקנ (Limit Theorem ואר) יפל"],
+    ["לפי (CLT) נקבל", "לבקנ (CLT) יפל"],
+  ])("leaves %s in order on one line", (logical, visual) => expect(visualString(logical)).toBe(visual));
+});

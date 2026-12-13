@@ -155,6 +155,8 @@ class Parser {
         const index = this.#optional();
         return { kind: "sqrt", index, body: this.#argument() };
       }
+      case "boxed":
+        return { kind: "boxed", body: this.#argument() };
       case "left":
         return this.#fence();
       case "right": case "middle":
@@ -235,7 +237,7 @@ export function unknownCommands(node: MathNode): string[] {
     case "frac": return [node.num, node.den].flatMap(unknownCommands);
     case "sqrt": return [...(node.index ? unknownCommands(node.index) : []), ...unknownCommands(node.body)];
     case "scripts": return [node.base, node.sub, node.sup].flatMap((part) => (part ? unknownCommands(part) : []));
-    case "fence": return unknownCommands(node.body);
+    case "fence": case "boxed": return unknownCommands(node.body);
     case "grid": return node.rows.flat().flatMap(unknownCommands);
     default: return [];
   }

@@ -1,6 +1,6 @@
 import { GlobalWorkerOptions, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import type { PDFPageProxy, PageViewport } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy, PageViewport } from "pdfjs-dist";
 import type { RgbaImage } from "../core/handwriting/extract/bitmap";
 import type { Stroke } from "../core/handwriting/types";
 import { readPdfStrokes } from "./pdfStrokes";
@@ -52,9 +52,21 @@ export async function readFirstPage(file: File): Promise<HTMLCanvasElement> {
   }
 }
 
+/** Opens a PDF for drawing single pages. `close` frees its memory. */
+export async function openPdf(file: File): Promise<{ doc: PDFDocumentProxy; close(): void }> {
+  const task = getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+  const close = (): void => void task.destroy();
+  try {
+    return { doc: await task.promise, close };
+  } catch (error) {
+    close();
+    throw error;
+  }
+}
+
 const isPdf = (file: File): boolean => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
-async function renderPage(page: PDFPageProxy): Promise<Canvas & { viewport: PageViewport }> {
+export async function renderPage(page: PDFPageProxy): Promise<Canvas & { viewport: PageViewport }> {
   const size = page.getViewport({ scale: 1 });
   const viewport = page.getViewport({ scale: TARGET_SIZE / Math.max(size.width, size.height) });
   const target = createCanvas(Math.round(viewport.width), Math.round(viewport.height));
