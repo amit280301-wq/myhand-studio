@@ -1,0 +1,6 @@
+node_modules/
+dist/
+spike/out/
+*.local
+samples/real-assignments/
+qa-screenshots/

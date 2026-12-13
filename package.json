@@ -1,0 +1,25 @@
+{
+  "name": "myhand",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "spike": "tsx spike/generate.ts",
+    "spike:render": "tsx spike/render.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "perfect-freehand": "1.2.3"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "@types/node": "26.6.12",
+    "pdfjs-dist": "6.5.438",
+    "tsx": "4.23.16",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}
