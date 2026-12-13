@@ -1,41 +1,27 @@
-import { useState } from "react";
 import { createScenePdf } from "../../core/export/scenePdf";
 import type { Scene } from "../../core/layout/scene";
 import { createScenePngs } from "../../infra/scenePng";
 import { downloadFile } from "../components/download";
+import { useTask } from "../components/useTask";
 
 const FILE_NAME = "myhand";
 
 export function ExportButtons({ scene }: { scene: Scene }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const run = async (task: () => Promise<void>): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await task();
-    } catch (e) {
-      setError(`הייצוא נכשל: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const savePdf = async (): Promise<void> =>
-    downloadFile(`${FILE_NAME}.pdf`, await createScenePdf(scene), "application/pdf");
-  const savePngs = async (): Promise<void> => {
-    const blobs = await createScenePngs(scene);
-    blobs.forEach((blob, i) =>
-      downloadFile(blobs.length === 1 ? `${FILE_NAME}.png` : `${FILE_NAME}-${i + 1}.png`, blob, "image/png"),
+  const { busy, error, run } = useTask("הייצוא נכשל");
+  const savePdf = (): void =>
+    run(() => createScenePdf(scene), (pdf) => downloadFile(`${FILE_NAME}.pdf`, pdf, "application/pdf"));
+  const savePngs = (): void =>
+    run(() => createScenePngs(scene), (blobs) =>
+      blobs.forEach((blob, i) =>
+        downloadFile(blobs.length === 1 ? `${FILE_NAME}.png` : `${FILE_NAME}-${i + 1}.png`, blob, "image/png"),
+      ),
     );
-  };
-
   return (
     <div className="export">
-      <button className="primary" disabled={busy} onClick={() => void run(savePdf)}>
+      <button className="primary" disabled={busy} onClick={savePdf}>
         ייצוא PDF
       </button>
-      <button disabled={busy} onClick={() => void run(savePngs)}>
+      <button disabled={busy} onClick={savePngs}>
         ייצוא PNG
       </button>
       {busy && <span className="hint">מייצא…</span>}

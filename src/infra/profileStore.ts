@@ -1,22 +1,7 @@
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { HandwritingProfile } from "../core/handwriting/types";
-
-interface Schema extends DBSchema {
-  profiles: { key: string; value: HandwritingProfile };
-  settings: { key: string; value: string };
-}
+import { db } from "./db";
 
 const ACTIVE_KEY = "activeProfileId";
-
-let connection: Promise<IDBPDatabase<Schema>> | undefined;
-
-const db = (): Promise<IDBPDatabase<Schema>> =>
-  (connection ??= openDB<Schema>("myhand-studio", 1, {
-    upgrade(database) {
-      database.createObjectStore("profiles", { keyPath: "id" });
-      database.createObjectStore("settings");
-    },
-  }));
 
 export async function loadProfiles(): Promise<{ profiles: HandwritingProfile[]; activeId: string | undefined }> {
   const database = await db();

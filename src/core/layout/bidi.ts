@@ -20,6 +20,8 @@ export interface BidiText {
  * have no strong direction. Formulas are therefore isolated as left-to-right.
  */
 export function isolateFormulas(text: string): string {
+  // An English sentence keeps its own direction, so that its full stop stays at its end.
+  if (!/[\u0590-\u05ff]/.test(text) && /\p{L}/u.test(text)) return LRI + text + PDI;
   return text.replace(NON_HEBREW_RUN, (run, offset: number) => {
     const [start, end] = formulaBounds(run, offset > 0);
     const formula = run.slice(start, end);

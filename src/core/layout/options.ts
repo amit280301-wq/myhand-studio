@@ -1,4 +1,5 @@
 import { A4, type Rgb } from "../types";
+import type { ImageAsset } from "./scene";
 
 /** How much each property varies: 0 = not at all, 1 = natural, 2 = double. */
 export interface Variation {
@@ -13,9 +14,17 @@ export interface Variation {
 export interface LayoutOptions {
   page: { width: number; height: number };
   margins: { top: number; right: number; bottom: number; left: number };
-  background: "blank" | "ruled" | "grid";
+  background: "blank" | "ruled" | "grid" | "image";
+  /** Paper for the "image" background; without it the page is blank. */
+  backgroundImage: ImageAsset | null;
+  /** Picture at the top of the first page; `width` is its share of the writing width, 0..1. */
+  question: { image: ImageAsset; width: number } | null;
   /** Distance between baselines, in points. */
   linePitch: number;
+  /** Extra space between paragraphs, in lines. Whole lines on ruled and grid paper, to stay on the rules. */
+  paragraphSpacing: number;
+  /** Least indent of section text from its label's edge, in points. */
+  sectionIndent: number;
   /** Height of one glyph unit (the x-height), in points. */
   glyphSize: number;
   /** Nominal pen width in points. */
@@ -40,7 +49,11 @@ export const DEFAULT_OPTIONS: LayoutOptions = {
   page: A4,
   margins: { top: 62, right: 48, bottom: 48, left: 44 },
   background: "ruled",
+  backgroundImage: null,
+  question: null,
   linePitch: 25,
+  paragraphSpacing: 0,
+  sectionIndent: 21,
   glyphSize: 9.5,
   penWidth: 1.05,
   ink: BLUE_INK,

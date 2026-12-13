@@ -1,15 +1,4 @@
-import type { LayoutOptions, Variation } from "../../core/layout/options";
-import { uniformVariation } from "../../core/layout/options";
-
-export interface StudioSettings {
-  text: string;
-  seed: number;
-  /** Multiplies every entry of `variation`. */
-  amount: number;
-  variation: Variation;
-  background: LayoutOptions["background"];
-}
-
+/** Shown on the first visit. */
 export const SAMPLE_TEXT = `שאלה 1
 
 נסמן ב-X את מספר ההצלחות מתוך 10 ניסויים בלתי תלויים, כאשר ההסתברות להצלחה בכל ניסוי היא p = 0.3. לכן X מתפלג בינומית עם הפרמטרים (n=10, p=0.3), ונוכל להשתמש בנוסחה שלמדנו בהרצאה (ראו פרק 4).
@@ -23,20 +12,3 @@ export const SAMPLE_TEXT = `שאלה 1
 לסיכום:
 1. ההסתברות קטנה ככל שמתרחקים מהתוחלת.
 2. הקירוב הנורמלי טוב יותר כאשר n גדול.`;
-
-export const INITIAL_SETTINGS: StudioSettings = {
-  text: SAMPLE_TEXT,
-  seed: 7,
-  amount: 1,
-  variation: uniformVariation(1),
-  background: "ruled",
-};
-
-export const scaledVariation = ({ amount, variation: v }: StudioSettings): Variation => ({
-  size: v.size * amount,
-  slant: v.slant * amount,
-  baseline: v.baseline * amount,
-  spacing: v.spacing * amount,
-  strokeWidth: v.strokeWidth * amount,
-  ink: v.ink * amount,
-});
