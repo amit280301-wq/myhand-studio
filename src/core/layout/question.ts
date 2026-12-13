@@ -2,7 +2,7 @@ import type { Box } from "../types";
 import { patchEdit, type Edits, type ItemEdit } from "./edits";
 import { imageId } from "./itemId";
 import type { LayoutOptions, QuestionLayout } from "./options";
-import type { ImageAsset, ImageItem, Scene } from "./scene";
+import type { ImageItem, Scene } from "./scene";
 
 /** Room above the first baseline under a picture, in glyph units: tall letters plus some air. */
 const ASCENT = 2.2;
@@ -14,6 +14,8 @@ const MIN_IMAGE_TOP = 14;
 const KEPT_LINES = 2;
 /** Free lines between an answer and the next picture. */
 const LINES_BEFORE = 1;
+/** Free lines between two pictures of the same question. */
+const LINES_BETWEEN = 0.35;
 
 /** How far a page is written. */
 export interface PagePosition {
@@ -27,35 +29,37 @@ export interface QuestionPlacement {
   item: ImageItem;
   /** The line of the answer's first baseline, counted from the first line of the page. */
   line: number;
-  /** The answer may not reach above this. */
+  /** What comes next may not reach above this. */
   bottom: number;
 }
 
 /**
- * Places the picture under what is already on the page, then moves and resizes it around the
- * middle of its top edge. Null if it should go to the next page: it does not fit here, or not
- * together with the first line of the answer, which takes up `ascent` and `descent`.
+ * Places picture `index` of a question under what is already on the page, then moves and resizes
+ * it around the middle of its top edge. Null if it should go to the next page: it does not fit
+ * here, or it is the last one and the first line of the answer, which takes up `ascent` and
+ * `descent`, does not fit under it.
  */
 export function placeQuestion(
   question: QuestionLayout,
-  image: ImageAsset,
+  index: number,
   { fresh, y }: PagePosition,
   firstLine: { ascent: number; descent: number } | null,
   options: LayoutOptions,
 ): QuestionPlacement | null {
   const { page, margins, linePitch, glyphSize, edits } = options;
-  const { widthFrac, align, gapLines, keepWithAnswer } = question;
-  const id = imageId(question.id);
+  const { images, align, gapLines, keepWithAnswer } = question;
+  const { id: name, cropped: image, widthFrac = question.widthFrac } = images[index]!;
+  const isLast = index === images.length - 1;
+  const id = imageId(question.id, name);
   const { dx = 0, dy = 0, scale = 1 } = edits[id] ?? {};
   const freshTop = Math.max(MIN_IMAGE_TOP, margins.top - linePitch);
-  const top = fresh ? freshTop : y + LINES_BEFORE * linePitch;
+  const top = fresh ? freshTop : y + (index === 0 ? LINES_BEFORE : LINES_BETWEEN) * linePitch;
   const end = page.height - margins.bottom;
   const natural = Math.min((page.width * widthFrac) / image.width, (end - freshTop) / image.height);
 
   const lastLine = Math.floor((end - margins.top) / linePitch);
-  const lowest = keepWithAnswer
-    ? Math.max(freshTop + linePitch, margins.top + Math.max(0, lastLine + 1 - KEPT_LINES) * linePitch - ASCENT * glyphSize)
-    : page.height;
+  const keptTop = margins.top + Math.max(0, lastLine + 1 - KEPT_LINES) * linePitch - ASCENT * glyphSize;
+  const lowest = keepWithAnswer ? Math.max(freshTop + linePitch, isLast ? keptTop : end) : page.height;
   const fits = Math.min(page.width / image.width, (lowest - (keepWithAnswer ? freshTop : 0)) / image.height);
   const size = Math.min(natural * scale, fits);
   const w = image.width * size;
@@ -70,7 +74,7 @@ export function placeQuestion(
   if (!fresh) {
     if (top + h > end + 1e-6) return null;
     const line = lineUnder(top + h, firstLine?.ascent);
-    if (firstLine && (line > lastLine || margins.top + line * linePitch + firstLine.descent > end + TEXT_DESCENT * glyphSize)) return null;
+    if (isLast && firstLine && (line > lastLine || margins.top + line * linePitch + firstLine.descent > end + TEXT_DESCENT * glyphSize)) return null;
   }
 
   const naturalWidth = image.width * natural;
@@ -80,7 +84,9 @@ export function placeQuestion(
     : (margins.left + page.width - margins.right) / 2;
   const minX = clamp(center - w / 2 + dx, 0, page.width - w);
   const minY = clamp(top + dy, 0, (fresh ? lowest : end) - h);
-  const bottom = keepWithAnswer ? minY + h : top + image.height * natural;
+  // A picture moved up over the one before it does not take the answer along.
+  const least = index > 0 && !fresh ? y : 0;
+  const bottom = Math.max(least, keepWithAnswer ? minY + h : top + image.height * natural);
   return {
     item: {
       kind: "image",

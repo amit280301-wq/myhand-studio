@@ -2,7 +2,7 @@ import { PAGE_BREAK, PAGE_BREAK_LINE, locateBlocks } from "../layout/blocks";
 import { itemKind, withinQuestion } from "../layout/itemId";
 import type { ScenePage } from "../layout/scene";
 import type { StudioDocument } from "./document";
-import { questionWith, updateQuestion } from "./questions";
+import { isContinuation, questionWith, updateQuestion } from "./questions";
 
 const unixLines = (text: string): string => text.replace(/\r\n?/g, "\n");
 
@@ -44,10 +44,10 @@ export function withBlankPage(document: StudioDocument): StudioDocument {
   return updateQuestion(document, last.id, { answer: addBlankPage(last.answer) });
 }
 
-/** Starts a new page before the block or picture that an item belongs to. */
+/** Starts a new page before the block that an item belongs to, or before the question of a picture. */
 export function withBreakBefore(document: StudioDocument, item: string): StudioDocument {
   const question = questionWith(document, item);
-  if (!question) return document;
+  if (!question || isContinuation(document, item)) return document;
   if (itemKind(item) === "image") return updateQuestion(document, question.id, { startOnNewPage: true });
   const block = /^b(\d+)/.exec(withinQuestion(item))?.[1];
   return block === undefined ? document : updateQuestion(document, question.id, { answer: breakBefore(question.answer, Number(block)) });

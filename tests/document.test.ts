@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { cropBetween, cropPixels } from "../src/core/document/crop";
 import { createDocument, documentOptions, layoutStudioDocument, withDefaults } from "../src/core/document/document";
-import { createQuestion, questionImage, type Question } from "../src/core/document/questions";
+import { createQuestion, screenshot, type Question } from "../src/core/document/questions";
 import { createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
 import { visualString } from "../src/core/layout/bidi";
 import { nextSectionLabel } from "../src/core/layout/blocks";
 import { layoutDocument } from "../src/core/layout/layout";
 import { DEFAULT_OPTIONS, uniformVariation, type LayoutOptions } from "../src/core/layout/options";
 import type { GlyphItem, ImageAsset, ImageItem, Scene } from "../src/core/layout/scene";
+const questionImage = (source: Parameters<typeof screenshot>[0]) => ({ ...screenshot(source), id: "i1" });
 
 const profile = createDemoProfile("demo", "2026-01-01T00:00:00.000Z");
 const asset = (width: number, height: number): ImageAsset => ({ mime: "image/png", data: new Uint8Array([1]), width, height });
-const asked = (image: ImageAsset, answer: string, change: Partial<Question> = {}): Question => ({ ...createQuestion("q1", answer), image: questionImage(image), ...change });
+const asked = (image: ImageAsset, answer: string, change: Partial<Question> = {}): Question => ({ ...createQuestion("q1", answer), images: [questionImage(image)], ...change });
 const write = (text: string | Question[], options: Partial<LayoutOptions>): Scene =>
   layoutDocument(text, profile, { variation: uniformVariation(0), ...options });
 const glyphs = (scene: Scene, page = 0): GlyphItem[] => scene.pages[page]!.items.filter((i) => i.kind === "glyph");
@@ -105,9 +106,9 @@ describe("document", () => {
     expect(loaded).not.toHaveProperty("question");
     expect(loaded.questions).toHaveLength(1);
     expect(loaded.questions[0]).toMatchObject({
-      id: "q1", answer: "א", image: { source: old.source, crop: old.crop, cropped: image }, keepWithAnswer: false, startOnNewPage: false,
+      id: "q1", answer: "א", images: [{ source: old.source, crop: old.crop, cropped: image }], keepWithAnswer: false, startOnNewPage: false,
     });
-    expect(loaded.edits).toEqual({ "q1/image": { dy: 4 }, "q1/b0/w0": { dx: 1 }, "q1/b0": { regen: 2 } });
+    expect(loaded.edits).toEqual({ "q1/i1": { dy: 4 }, "q1/b0/w0": { dx: 1 }, "q1/b0": { regen: 2 } });
     expect(withDefaults(loaded)).toEqual(loaded);
   });
 
@@ -124,9 +125,9 @@ describe("document", () => {
   });
 
   it("only passes the cropped picture on to the layout", () => {
-    const question = asked(asset(3, 2), "", { image: { ...questionImage(asset(3, 2)), cropped: asset(1, 1) } });
+    const question = asked(asset(3, 2), "", { images: [{ ...questionImage(asset(3, 2)), cropped: asset(1, 1) }] });
     const document = { ...createDocument(), questions: [question], amount: 2 };
-    expect(layoutStudioDocument(document, profile).images).toEqual({ "q1/image": question.image!.cropped });
+    expect(layoutStudioDocument(document, profile).images).toEqual({ "q1/i1": question.images[0]!.cropped });
     expect(documentOptions(document).variation!.size).toBe(2);
   });
 });

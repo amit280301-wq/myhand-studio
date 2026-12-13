@@ -5,7 +5,7 @@ import type { Matrix, SceneItem } from "./scene";
 
 export type LabelMark = "none" | "circle" | "underline";
 
-/** What the user changed about one item (a character, word, formula, block or the picture of a question). */
+/** What the user changed about one item (a character, word, formula, block or a picture of a question). */
 export interface ItemEdit {
   /** Shift in points. */
   dx?: number;

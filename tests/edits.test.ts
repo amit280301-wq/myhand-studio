@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDocument, documentOptions } from "../src/core/document/document";
-import { createQuestion, questionImage, updateQuestion } from "../src/core/document/questions";
+import { createQuestion, screenshot, updateQuestion } from "../src/core/document/questions";
 import { rebaseEdits } from "../src/core/document/rebase";
 import { itemBox } from "../src/core/geometry/sceneBox";
 import { createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
@@ -12,6 +12,7 @@ import { DEFAULT_OPTIONS, type LayoutOptions } from "../src/core/layout/options"
 import { settlePicture } from "../src/core/layout/question";
 import { DRAWN, paintOrder, type GlyphItem, type HighlightItem, type ImageAsset, type ImageItem, type Scene, type SceneItem } from "../src/core/layout/scene";
 import { canSwapVariant, hitTest, selectionBox, selectionText, swapVariants } from "../src/core/layout/selection";
+const questionImage = (source: Parameters<typeof screenshot>[0]) => ({ ...screenshot(source), id: "i1" });
 
 const profile = createDemoProfile("demo", "2026-01-01T00:00:00.000Z");
 const TEXT = "שלום עולם טוב\nא. נסמן $\\frac{a}{b}$ ונקבל תשובה\n$$\\sum_{i=0}^{K} \\pi_i = 1$$\nסוף הפתרון";
@@ -24,7 +25,7 @@ const marks = (scene: Scene): GlyphItem[] => all(scene).filter((item) => item.ki
 const box = (scene: Scene, id: string) => selectionBox(scene.pages[0]!, id)!;
 const picture: ImageAsset = { mime: "image/png", data: new Uint8Array([1]), width: 400, height: 200 };
 const plain = write({});
-const PICTURE_ID = "q1/image";
+const PICTURE_ID = "q1/i1";
 
 describe("item ids", () => {
   it("are unique and name the place in the text", () => {
@@ -188,7 +189,7 @@ describe("academic marks", () => {
 
 describe("question picture", () => {
   const draw = (edits: Edits, keepWithAnswer: boolean, image = picture): Scene =>
-    layoutDocument([{ ...createQuestion("q1", "שלום"), image: questionImage(image), widthFrac: 0.45, keepWithAnswer }], profile, { edits });
+    layoutDocument([{ ...createQuestion("q1", "שלום"), images: [questionImage(image)], widthFrac: 0.45, keepWithAnswer }], profile, { edits });
   const pictureIn = (scene: Scene): ImageItem => all(scene).find((item) => item.kind === "image")!;
   const firstLine = (scene: Scene): number => box(scene, "q1/b0").minY;
 
@@ -220,10 +221,10 @@ describe("question picture", () => {
 
   it("starts afresh with another picture", () => {
     const image = questionImage(picture);
-    const document = { ...createDocument(), questions: [{ ...createQuestion("q1", "א"), image }], edits: { [PICTURE_ID]: { dx: 9 }, "q1/b0": { dx: 1 } } };
+    const document = { ...createDocument(), questions: [{ ...createQuestion("q1", "א"), images: [image] }], edits: { [PICTURE_ID]: { dx: 9 }, "q1/b0": { dx: 1 } } };
     expect(updateQuestion(document, "q1", { widthFrac: 0.5 }).edits).toEqual(document.edits);
-    expect(updateQuestion(document, "q1", { image: { ...image, crop: { x: 0, y: 0, width: 0.5, height: 1 } } }).edits).toEqual(document.edits);
-    expect(updateQuestion(document, "q1", { image: questionImage({ ...picture }) }).edits).toEqual({ "q1/b0": { dx: 1 } });
+    expect(updateQuestion(document, "q1", { images: [{ ...image, crop: { x: 0, y: 0, width: 0.5, height: 1 } }] }).edits).toEqual(document.edits);
+    expect(updateQuestion(document, "q1", { images: [questionImage({ ...picture })] }).edits).toEqual({ "q1/b0": { dx: 1 } });
     expect(documentOptions(document).edits).toBe(document.edits);
   });
 });

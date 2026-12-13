@@ -2,11 +2,11 @@ import { findWords, MATH_CHAR } from "../layout/bidi";
 import { parseBlocks, type Block } from "../layout/blocks";
 import type { Edits, ItemEdit } from "../layout/edits";
 import { parseParagraph } from "../layout/inlineMath";
-import { imageId, isWithin, withinQuestion } from "../layout/itemId";
+import { isWithin, itemKind, withinQuestion } from "../layout/itemId";
 
 /** The edits after the answer of one question has changed. Other questions and the pictures are not affected. */
 export function rebaseAnswer(edits: Edits, question: string, before: string, after: string): Edits {
-  const own = (id: string): boolean => isWithin(id, question) && id !== imageId(question);
+  const own = (id: string): boolean => isWithin(id, question) && itemKind(id) !== "image";
   const entries = Object.entries(edits);
   const writing = Object.fromEntries(entries.filter(([id]) => own(id)).map(([id, edit]) => [withinQuestion(id), edit]));
   return {

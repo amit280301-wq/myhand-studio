@@ -12,21 +12,29 @@ export interface Variation {
   ink: number;
 }
 
-/** What the layout has to know about a question: its picture, and the answer written under it. */
+export interface PictureLayout {
+  /** "i1", "i2", ...: the end of the id of its item. Stays the same when pictures are reordered. */
+  id: string;
+  cropped: ImageAsset;
+  /** Overrides the width set for the question. */
+  widthFrac?: number;
+}
+
+/** What the layout has to know about a question: its pictures, and the answer written under it. */
 export interface QuestionLayout {
   /** "q1", "q2", ...: the start of the ids of its items. Stays the same when questions are reordered. */
   id: string;
-  /** Only the cropped picture reaches the scene and the exported files. */
-  image: { cropped: ImageAsset } | null;
-  /** Width of the picture as a share of the page, 0..1. */
+  /** Drawn one under the other. Only the cropped pictures reach the scene and the exported files. */
+  images: readonly PictureLayout[];
+  /** Width of the pictures as a share of the page, 0..1. */
   widthFrac: number;
   align: "center" | "left" | "right";
-  /** Free lines between the picture and the answer. On lined paper, the answer starts on the nearest rule. */
+  /** Free lines between the last picture and the answer. On lined paper, the answer starts on the nearest rule. */
   gapLines: number;
   startOnNewPage: boolean;
   /**
-   * The answer follows the picture wherever it is moved, and starts on the same page.
-   * Otherwise the picture moves freely and the text stays where it is.
+   * What is under a picture follows it wherever it is moved, and the answer starts on the same page
+   * as the last one. Otherwise pictures move freely and the rest stays where it is.
    */
   keepWithAnswer: boolean;
   answer: string;

@@ -1,12 +1,15 @@
 /**
  * Scene items have ids that say where they come from, so that edits find them again after
- * every layout: "q1/b3/w2/c0" is a character of word 2 in block 3 of question q1's answer, and "q1/image" is
- * the picture of that question. Page breaks are not counted as blocks. Text without questions has no "q1/".
+ * every layout: "q1/b3/w2/c0" is a character of word 2 in block 3 of question q1's answer, and "q1/i2" is
+ * screenshot i2 of that question. Page breaks are not counted as blocks. Text without questions has no "q1/".
  *
- * q = question, b = block, L = word of a section label, w = word, m = formula, c = character, p = part of a formula.
+ * q = question, i = screenshot, b = block, L = word of a section label, w = word, m = formula, c = character, p = part of a formula.
  * Anything else, such as a marker stroke or a page number, cannot be selected.
  */
-export const imageId = (question: string): string => `${question}/image`;
+export const imageId = (question: string, image: string): string => `${question}/${image}`;
+
+/** The only picture of a question from before there could be several. */
+export const FIRST_IMAGE = "i1";
 
 /** The question that old documents, which had only one, were turned into. */
 export const FIRST_QUESTION = "q1";
@@ -23,7 +26,7 @@ export const randomKey = (id: string): string => (questionOf(id) === FIRST_QUEST
 export type ItemKind = "image" | "paragraph" | "word" | "math" | "glyph";
 
 const KINDS: Readonly<Record<string, ItemKind>> = { i: "image", b: "paragraph", L: "word", w: "word", m: "math", c: "glyph", p: "glyph" };
-const EDITABLE = /^(?:q\d+\/image|(?:q\d+\/)?b\d+(?:\/[Lw]\d+)?(?:\/c\d+|(?:\/m\d+(?:\/p\d+)?))?)$/;
+const EDITABLE = /^(?:q\d+\/i\d+|(?:q\d+\/)?b\d+(?:\/[Lw]\d+)?(?:\/c\d+|(?:\/m\d+(?:\/p\d+)?))?)$/;
 
 export const isEditableId = (id: string): boolean => EDITABLE.test(id);
 

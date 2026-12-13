@@ -1,30 +1,32 @@
 import { resetEdits } from "../layout/edits";
-import { FIRST_QUESTION, imageId, isWithin, questionOf } from "../layout/itemId";
-import type { QuestionLayout } from "../layout/options";
+import { FIRST_QUESTION, imageId, isWithin, itemKind, questionOf, withinQuestion } from "../layout/itemId";
+import type { PictureLayout, QuestionLayout } from "../layout/options";
 import type { ImageAsset } from "../layout/scene";
 import { FULL_CROP, type Crop } from "./crop";
 import type { StudioDocument } from "./document";
 import { rebaseAnswer } from "./rebase";
 
-/** The picture of a question. */
-export interface QuestionImage {
+/** A screenshot of a question, or of a part of it. */
+export interface QuestionImage extends PictureLayout {
   /** The picture as uploaded, or the whole page of the PDF, so that the crop can be changed later. */
   source: ImageAsset;
   crop: Crop;
-  /** The part that is shown. Only this reaches the scene and the exported files. */
-  cropped: ImageAsset;
   /** Page number in the PDF it was cut from. */
   sourcePage?: number;
 }
 
+/** A screenshot that is not in a question yet. */
+export type Screenshot = Omit<QuestionImage, "id">;
+
 /** A question and its answer: Hebrew or English text with LaTeX. */
 export interface Question extends QuestionLayout {
-  image: QuestionImage | null;
+  /** In the order on the paper; a question that goes on over a page break needs more than one. */
+  images: QuestionImage[];
 }
 
 export const createQuestion = (id: string, answer = ""): Question => ({
   id,
-  image: null,
+  images: [],
   widthFrac: 0.65,
   align: "center",
   gapLines: 1.2,
@@ -33,10 +35,10 @@ export const createQuestion = (id: string, answer = ""): Question => ({
   answer,
 });
 
-export const questionImage = (source: ImageAsset): QuestionImage => ({ source, crop: FULL_CROP, cropped: source });
+export const screenshot = (source: ImageAsset): Screenshot => ({ source, crop: FULL_CROP, cropped: source });
 
 /** Whether there is nothing in the question yet. */
-export const isBlank = ({ image, answer }: Question): boolean => !image && answer.trim() === "";
+export const isBlank = ({ images, answer }: Question): boolean => images.length === 0 && answer.trim() === "";
 
 const numberOf = (id: string): number => Number(id.slice(1));
 
@@ -55,12 +57,18 @@ export function removeQuestion(document: StudioDocument, id: string): StudioDocu
 
 /** Moves a question `by` places down the document, or up if negative. Its edits stay with it. */
 export function moveQuestion(document: StudioDocument, id: string, by: number): StudioDocument {
-  const from = document.questions.findIndex((question) => question.id === id);
+  const questions = movedBy(document.questions, id, by);
+  return questions ? { ...document, questions } : document;
+}
+
+/** The list with one entry `by` places further on, or null if that is outside the list. */
+function movedBy<T extends { id: string }>(list: readonly T[], id: string, by: number): T[] | null {
+  const from = list.findIndex((item) => item.id === id);
   const to = from + by;
-  if (from < 0 || to < 0 || to >= document.questions.length) return document;
-  const questions = [...document.questions];
-  questions.splice(to, 0, ...questions.splice(from, 1));
-  return { ...document, questions };
+  if (from < 0 || to < 0 || to >= list.length) return null;
+  const moved = [...list];
+  moved.splice(to, 0, ...moved.splice(from, 1));
+  return moved;
 }
 
 /**
@@ -73,9 +81,38 @@ export function updateQuestion(document: StudioDocument, id: string, change: Par
   const after: Question = { ...before, ...change };
   let { edits } = document;
   if (after.answer !== before.answer) edits = rebaseAnswer(edits, id, before.answer, after.answer);
-  if (after.image?.source !== before.image?.source) edits = resetEdits(edits, imageId(id));
+  const sourceIn = ({ images }: Question, image: string): ImageAsset | undefined => images.find((other) => other.id === image)?.source;
+  for (const image of new Set([...before.images, ...after.images].map((other) => other.id))) {
+    if (sourceIn(before, image) !== sourceIn(after, image)) edits = resetEdits(edits, imageId(id, image));
+  }
   return { ...document, questions: document.questions.map((question) => (question === before ? after : question)), edits };
 }
+
+function updateImages(document: StudioDocument, question: string, change: (images: QuestionImage[]) => QuestionImage[] | null): StudioDocument {
+  const before = document.questions.find(({ id }) => id === question);
+  const images = before && change(before.images);
+  return images ? updateQuestion(document, question, { images }) : document;
+}
+
+/** Adds a screenshot under the others of a question. */
+export const appendImage = (document: StudioDocument, question: string, added: Screenshot): StudioDocument =>
+  updateImages(document, question, (images) => [...images, { ...added, id: `i${Math.max(0, ...images.map(({ id }) => numberOf(id))) + 1}` }]);
+
+/** Deletes a screenshot with its edits. */
+export const removeImage = (document: StudioDocument, question: string, image: string): StudioDocument =>
+  updateImages(document, question, (images) => images.filter(({ id }) => id !== image));
+
+/** Moves a screenshot `by` places down within its question, or up if negative. Its edits stay with it. */
+export const moveImage = (document: StudioDocument, question: string, image: string, by: number): StudioDocument =>
+  updateImages(document, question, (images) => movedBy(images, image, by));
+
+/** Puts another screenshot, or another crop of the same one, in the place of a screenshot. */
+export const replaceImage = (document: StudioDocument, question: string, image: string, next: Screenshot): StudioDocument =>
+  updateImages(document, question, (images) => images.map((old) => (old.id === image ? { ...next, id: image } : old)));
+
+/** Whether an item is a screenshot that continues the one before it. */
+export const isContinuation = (document: StudioDocument, itemId: string): boolean =>
+  itemKind(itemId) === "image" && questionWith(document, itemId)?.images[0]?.id !== withinQuestion(itemId);
 
 /** The question that an item belongs to. */
 export const questionWith = ({ questions }: StudioDocument, itemId: string): Question | undefined =>

@@ -30,7 +30,7 @@ const LINED_DRIFT = 0.3;
 const PAPER_ID = "paper";
 
 /**
- * Writes a text, or questions one under the other: picture, answer, next picture, and so on.
+ * Writes a text, or questions one under the other: pictures, answer, next pictures, and so on.
  * Same input, same scene.
  */
 export function layoutDocument(
@@ -167,7 +167,7 @@ function sumCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number
 }
 
 function sceneImages(content: string | readonly QuestionLayout[], { background, backgroundImage }: LayoutOptions): Scene["images"] {
-  const pictures = typeof content === "string" ? [] : content.flatMap(({ id, image }) => (image ? [[imageId(id), image.cropped] as const] : []));
+  const pictures = typeof content === "string" ? [] : content.flatMap(({ id, images }) => images.map((image) => [imageId(id, image.id), image.cropped] as const));
   return {
     ...(background === "image" && backgroundImage ? { [PAPER_ID]: backgroundImage } : {}),
     ...Object.fromEntries(pictures),
@@ -217,21 +217,26 @@ class PageWriter {
     }
   }
 
-  /** Makes room for the next question and draws its picture. `answer` is written afterwards. */
+  /** Makes room for the next question and draws its pictures. `answer` is written afterwards. */
   startQuestion(question: QuestionLayout, answer: readonly Step[]): void {
     const { margins, linePitch, glyphSize } = this.#options;
     if (question.startOnNewPage && !this.#fresh) this.#addPage();
-    if (!question.image) return this.#skipLine();
+    if (question.images.length === 0) return this.#skipLine();
     const first = answer.find((step) => step.kind !== "gap" && step.kind !== "space");
     const firstLine = first && first.kind !== "pagebreak" ? rowExtent(first, glyphSize) : null;
-    const place = (): QuestionPlacement | null =>
-      placeQuestion(question, question.image!.cropped, { fresh: this.#fresh, y: this.#taken }, firstLine, this.#options);
-    let placement = place();
-    if (!placement) {
-      this.#addPage();
-      placement = place()!; // always fits a page of its own
-    }
-    this.pages.at(-1)!.items.push(placement.item);
+    let y = this.#taken;
+    let placement!: QuestionPlacement;
+    question.images.forEach((_, i) => {
+      const place = (): QuestionPlacement | null => placeQuestion(question, i, { fresh: this.#fresh, y }, firstLine, this.#options);
+      let placed = place();
+      if (!placed) {
+        this.#addPage();
+        placed = place()!; // always fits a page of its own
+      }
+      this.pages.at(-1)!.items.push(placed.item);
+      y = Math.max(placed.bottom, this.#taken);
+      placement = placed;
+    });
     // Writing never goes back up over the previous answer, even if the picture was moved there.
     const line = Math.max(this.#line, placement.line);
     this.#room = Math.min(margins.top + line * linePitch - placement.bottom, this.#room + (line - this.#line) * linePitch);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { StudioDocument } from "../../core/document/document";
-import { addQuestion, moveQuestion, removeQuestion, updateQuestion } from "../../core/document/questions";
+import { addQuestion, appendImage, moveImage, moveQuestion, removeImage, removeQuestion, replaceImage, updateQuestion } from "../../core/document/questions";
 import { applyStyle } from "../../core/style/pageStyle";
 import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
@@ -35,8 +35,8 @@ export function CreatePage({ document, homework, onUpdate }: Props) {
       <div className="create-form">
         <HomeworkPanel
           homework={homework}
-          target={{ image: active.image, number: index + 1 }}
-          onCrop={(image) => onUpdate((d) => updateQuestion(d, active.id, { image }))}
+          target={{ number: index + 1, shots: active.images.length }}
+          onCrop={(image) => onUpdate((d) => appendImage(d, active.id, image))}
         />
         {questions.map((question, i) => (
           <QuestionCard
@@ -49,6 +49,12 @@ export function CreatePage({ document, homework, onUpdate }: Props) {
             onChange={(change) => onUpdate((d) => updateQuestion(d, question.id, change))}
             onMove={(by) => onUpdate((d) => moveQuestion(d, question.id, by))}
             onRemove={() => onUpdate((d) => removeQuestion(d, question.id))}
+            images={{
+              append: (added) => onUpdate((d) => added.reduce((next, shot) => appendImage(next, question.id, shot), d)),
+              replace: (image, next) => onUpdate((d) => replaceImage(d, question.id, image, next)),
+              remove: (image) => onUpdate((d) => removeImage(d, question.id, image)),
+              move: (image, by) => onUpdate((d) => moveImage(d, question.id, image, by)),
+            }}
           />
         ))}
         <button className="add-question" onClick={add}>+ הוסף שאלה</button>

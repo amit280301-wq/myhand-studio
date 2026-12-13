@@ -13,8 +13,12 @@ import { upgradeDocument } from "./migrate";
 import type { Question, QuestionImage } from "./questions";
 
 const FORMAT = "myhand-workspace";
-/** Bump when the file changes. Version 1 had documents with a single question; `upgradeDocument` converts them. */
-const VERSION = 2;
+/**
+ * Bump when the file changes. Version 1 had documents with a single question, and version 2 questions
+ * with a single picture; `upgradeDocument` converts them.
+ */
+const VERSION = 3;
+const READABLE: readonly unknown[] = [1, 2, VERSION];
 
 /** Everything the user has in this browser. */
 export interface Workspace {
@@ -45,7 +49,7 @@ export function importWorkspace(json: string): WorkspaceResult {
 function parseFile(data: unknown): Workspace {
   const file = object(data, "file");
   if (file.format !== FORMAT) throw new Error("not a MyHand backup file");
-  if (file.version !== VERSION && file.version !== 1) throw new Error(`unsupported backup version: ${String(file.version)}`);
+  if (!READABLE.includes(file.version)) throw new Error(`unsupported backup version: ${String(file.version)}`);
   const workspace = object(file.workspace, "workspace");
   const profiles = list(workspace.profiles, "profiles", parseProfile);
   const pageStyles = list(workspace.pageStyles, "pageStyles", parseStyle);
@@ -179,8 +183,8 @@ function parseQuestion(data: unknown, path: string): Question {
   if (!/^q\d{1,6}$/.test(id)) throw new Error(`${path}.id: unknown format`);
   return {
     id,
-    image: question.image === null ? null : parseQuestionImage(question.image, `${path}.image`),
-    widthFrac: between(question.widthFrac, 0.001, 1, `${path}.widthFrac`),
+    images: list(question.images, `${path}.images`, parseQuestionImage),
+    widthFrac: parseWidth(question, path),
     align: oneOf(question.align, ["center", "left", "right"] as const, `${path}.align`),
     gapLines: between(question.gapLines, 0, 20, `${path}.gapLines`),
     startOnNewPage: boolean(question.startOnNewPage, `${path}.startOnNewPage`),
@@ -189,15 +193,21 @@ function parseQuestion(data: unknown, path: string): Question {
   };
 }
 
+const parseWidth = (data: Fields, path: string): number => between(data.widthFrac, 0.001, 1, `${path}.widthFrac`);
+
 function parseQuestionImage(data: unknown, path: string): QuestionImage {
   const image = object(data, path);
+  const id = string(image.id, `${path}.id`);
+  if (!/^i\d{1,6}$/.test(id)) throw new Error(`${path}.id: unknown format`);
   const crop = object(image.crop, `${path}.crop`);
   const share = (name: string): number => between(crop[name], 0, 1, `${path}.crop.${name}`);
   return {
+    id,
     source: parseImage(image.source, `${path}.source`),
     crop: { x: share("x"), y: share("y"), width: share("width"), height: share("height") },
     cropped: parseImage(image.cropped, `${path}.cropped`),
     ...(image.sourcePage === undefined ? {} : { sourcePage: between(image.sourcePage, 1, 1e5, `${path}.sourcePage`) }),
+    ...(image.widthFrac === undefined ? {} : { widthFrac: parseWidth(image, path) }),
   };
 }
 

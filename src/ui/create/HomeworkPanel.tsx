@@ -1,5 +1,5 @@
 import type { Crop } from "../../core/document/crop";
-import type { QuestionImage } from "../../core/document/questions";
+import type { Screenshot } from "../../core/document/questions";
 import { cropAsset } from "../../infra/imageAssets";
 import { FileButton, PDF } from "../components/FileButton";
 import { useTask } from "../components/useTask";
@@ -8,9 +8,10 @@ import type { HomeworkState } from "./useHomework";
 
 interface Props {
   homework: HomeworkState;
-  /** The question that gets the marked part, and its number in the document. */
-  target: { image: QuestionImage | null; number: number };
-  onCrop(image: QuestionImage): void;
+  /** The question that gets the marked part, and its number in the document and how many screenshots it has. */
+  target: { number: number; shots: number };
+  /** Adds the marked part under the screenshots the question already has. */
+  onCrop(image: Screenshot): void;
 }
 
 /** The homework PDF: turn to a page and drag around a question. */
@@ -43,10 +44,13 @@ export function HomeworkPanel({ homework, target, onCrop }: Props) {
             <button disabled={number >= file.pageCount} onClick={() => turnTo(number + 1)}>
               הבא
             </button>
-            <p className="hint">גוררים מלבן סביב השאלה, והוא נכנס ל<strong>שאלה {target.number}</strong></p>
+            <p className="hint">
+              גוררים מלבן סביב השאלה, והוא נוסף ל<strong>שאלה {target.number}</strong>
+              {target.shots > 0 ? ` (כצילום ${target.shots + 1}). שאלה שעוברת עמוד: עוברים לעמוד הבא וגוררים שוב.` : ". שאלה שעוברת עמוד: עוברים לעמוד הבא וגוררים שוב."}
+            </p>
           </div>
           {page ? (
-            <CropBox large image={page} crop={target.image?.source === page ? target.image.crop : null} onCrop={(part) => crop(page, part)} />
+            <CropBox large image={page} crop={null} onCrop={(part) => crop(page, part)} />
           ) : (
             <p className="hint">טוען עמוד…</p>
           )}
