@@ -7,6 +7,13 @@ export async function readImageAsset(file: File): Promise<ImageAsset> {
   return encode(await readFirstPage(file), file.type === "image/jpeg" ? "image/jpeg" : "image/png");
 }
 
+/** Loads a page both as a picture to show and as pixels to measure. */
+export async function readReferencePage(file: File): Promise<{ asset: ImageAsset; pixels: ImageData }> {
+  const canvas = await readFirstPage(file);
+  const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+  return { asset: await encode(canvas, "image/jpeg"), pixels };
+}
+
 export async function cropAsset(asset: ImageAsset, crop: Crop): Promise<ImageAsset> {
   const { x, y, width, height } = cropPixels(crop, asset);
   if (width === asset.width && height === asset.height) return asset;

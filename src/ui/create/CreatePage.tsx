@@ -1,4 +1,5 @@
 import type { StudioDocument } from "../../core/document/document";
+import { applyStyle } from "../../core/style/pageStyle";
 import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
 import { ScenePreview } from "../document/ScenePreview";
@@ -6,6 +7,7 @@ import type { UpdateDocument } from "../document/useDocument";
 import { useScene } from "../document/useScene";
 import { AnswerEditor } from "./AnswerEditor";
 import { QuestionPanel } from "./QuestionPanel";
+import { StylePanel } from "./StylePanel";
 
 interface Props {
   document: StudioDocument;
@@ -23,6 +25,7 @@ export function CreatePage({ document, onUpdate }: Props) {
         />
         <AnswerEditor text={document.text} onChange={(text) => onUpdate((d) => ({ ...d, text }))} />
         {scene && profile && <MissingGlyphs warnings={scene.warnings} profileName={profile.name} />}
+        <StylePanel onApply={(style) => onUpdate((d) => ({ ...d, page: applyStyle(d.page, style) }))} />
         <section className="panel create-section">
           <h2>הגדרות עמוד</h2>
           <PageSettingsPanel

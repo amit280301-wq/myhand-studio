@@ -235,3 +235,14 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
   .create { grid-template-columns: minmax(0, 1fr); }
   .create .studio-preview { position: static; max-height: none; }
 }
+
+.style-row { display: flex; gap: 8px; }
+.style-row select { flex: 1; min-width: 0; }
+.style-review { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 14px; align-items: start; }
+.style-review svg { display: block; width: 100%; border: 1px solid var(--line); }
+.style-review path { fill: none; }
+.measured-lines { stroke: #e0457b; stroke-width: 0.8; stroke-dasharray: 4 3; }
+.measured-margins { stroke: var(--accent); stroke-width: 1.6; }
+.measured-indent { stroke: #1d7a4c; stroke-width: 1.6; }
+.style-fields { display: grid; gap: 6px; }
+.style-fields .number-field input[name] { width: 130px; direction: inherit; }
