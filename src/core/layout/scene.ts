@@ -47,10 +47,13 @@ interface PlacedItem {
   line: number;
 }
 
+export const DRAWN = "drawn";
+
 export interface GlyphItem extends PlacedItem {
   kind: "glyph";
+  /** `DRAWN` for strokes made to size, such as fraction bars; `char` is then only a name. */
   variantId: string;
-  /** In glyph units; `transform` takes them to page space. */
+  /** In glyph units, or points for drawn strokes; `transform` takes them to page space. */
   strokes: readonly Stroke[];
   transform: Matrix;
   /** Nominal pen width in points. */
@@ -77,7 +80,9 @@ export interface ImageItem {
 export type SceneItem = GlyphItem | PlaceholderItem | ImageItem;
 
 export interface LayoutWarning {
-  kind: "missing-glyph";
+  /** "unknown-command": LaTeX that was written out as its name. */
+  kind: "missing-glyph" | "unknown-command";
+  /** The character, or the command with its backslash. */
   char: string;
   count: number;
 }

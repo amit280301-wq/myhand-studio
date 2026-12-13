@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { nextSectionLabel, type SectionStyle } from "../../core/layout/blocks";
+import { STOCHASTIC_SAMPLE } from "../document/sampleText";
 
 interface Props {
   text: string;
@@ -21,12 +22,26 @@ export function AnswerEditor({ text, onChange }: Props) {
     document.execCommand("insertText", false, `${breaks}${label} `);
   };
 
+  const loadSample = (): void => {
+    const element = area.current;
+    if (!element) return;
+    element.focus();
+    element.select();
+    // As above: Ctrl+Z brings the previous text back.
+    document.execCommand("insertText", false, STOCHASTIC_SAMPLE);
+    element.setSelectionRange(0, 0);
+    element.scrollTop = 0;
+  };
+
   return (
     <section className="panel create-section">
       <div className="section-head">
         <h2>התשובה</h2>
         <button onClick={() => addSection("hebrew")}>+ סעיף א, ב, ג</button>
         <button onClick={() => addSection("number")}>+ סעיף 1, 2, 3</button>
+        <button title="מחליף את הטקסט. Ctrl+Z מחזיר אותו." onClick={loadSample}>
+          דוגמה: מודלים סטוכסטיים
+        </button>
       </div>
       <textarea
         ref={area}
@@ -37,7 +52,7 @@ export function AnswerEditor({ text, onChange }: Props) {
         onChange={(e) => onChange(e.target.value)}
         spellCheck={false}
       />
-      <p className="hint">שורה שמתחילה ב-"א." או ב-"1." היא סעיף. שורה ריקה יוצרת רווח.</p>
+      <p className="hint">שורה שמתחילה ב-"א." או ב-"1." היא סעיף. שורה ריקה יוצרת רווח. נוסחאות LaTeX: <bdi dir="ltr">$...$</bdi> בתוך השורה, <bdi dir="ltr">$$...$$</bdi> בשורה נפרדת.</p>
     </section>
   );
 }

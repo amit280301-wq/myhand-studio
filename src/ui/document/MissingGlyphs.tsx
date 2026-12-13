@@ -2,17 +2,25 @@ import type { LayoutWarning } from "../../core/layout/scene";
 
 export function MissingGlyphs({ warnings, profileName }: { warnings: readonly LayoutWarning[]; profileName: string }) {
   if (warnings.length === 0) return null;
-  return (
-    <div className="notice notice-warning" role="status">
+  const list = (kind: LayoutWarning["kind"], title: string) => {
+    const found = warnings.filter((warning) => warning.kind === kind);
+    if (found.length === 0) return null;
+    return (
       <p>
-        תווים שחסרים בכתב "{profileName}":{" "}
-        {warnings.map(({ char, count }) => (
+        {title}:{" "}
+        {found.map(({ char, count }) => (
           <bdi key={char} className="missing-char">
             {char}
             {count > 1 && <small> ×{count}</small>}
           </bdi>
         ))}
       </p>
+    );
+  };
+  return (
+    <div className="notice notice-warning" role="status">
+      {list("missing-glyph", `תווים שחסרים בכתב "${profileName}"`)}
+      {list("unknown-command", "פקודות LaTeX לא מוכרות")}
     </div>
   );
 }

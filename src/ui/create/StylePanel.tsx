@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ImageAsset } from "../../core/layout/scene";
 import { measurePage, type PageMeasurement } from "../../core/style/measure";
-import type { PageStyle, StyleValues } from "../../core/style/pageStyle";
+import { BUILT_IN_STYLES, type PageStyle, type StyleValues } from "../../core/style/pageStyle";
 import { readReferencePage } from "../../infra/imageAssets";
 import { deleteStyle, loadStyles, saveStyle } from "../../infra/styleStore";
 import { FileButton, IMAGE_OR_PDF } from "../components/FileButton";
@@ -41,7 +41,8 @@ export function StylePanel({ onApply }: { onApply(style: StyleValues): void }) {
       setStyles((list) => list.filter((style) => style.id !== id));
       setSelected("");
     });
-  const style = styles.find(({ id }) => id === selected);
+  const builtIn = BUILT_IN_STYLES.some(({ id }) => id === selected);
+  const style = [...BUILT_IN_STYLES, ...styles].find(({ id }) => id === selected);
 
   return (
     <section className="panel create-section">
@@ -60,11 +61,11 @@ export function StylePanel({ onApply }: { onApply(style: StyleValues): void }) {
           onSave={save}
           onCancel={() => setReference(null)}
         />
-      ) : styles.length > 0 ? (
+      ) : (
         <div className="style-row">
-          <select aria-label="סגנון שמור" value={selected} onChange={(e) => setSelected(e.target.value)}>
+          <select aria-label="סגנון עמוד" value={selected} onChange={(e) => setSelected(e.target.value)}>
             <option value="">בחירת סגנון…</option>
-            {styles.map(({ id, name }) => (
+            {[...BUILT_IN_STYLES, ...styles].map(({ id, name }) => (
               <option key={id} value={id}>
                 {name}
               </option>
@@ -73,12 +74,13 @@ export function StylePanel({ onApply }: { onApply(style: StyleValues): void }) {
           <button disabled={!style} onClick={() => style && onApply(style)}>
             החלה
           </button>
-          <button disabled={!style || busy} onClick={() => style && remove(style.id)}>
+          <button disabled={!style || builtIn || busy} onClick={() => style && remove(style.id)}>
             מחיקה
           </button>
         </div>
-      ) : (
-        <p className="hint">מעלים דף פתור, והשוליים, גובה השורה וההזחה נמדדים ממנו לאישורך.</p>
+      )}
+      {!reference && styles.length === 0 && (
+        <p className="hint">אפשר גם ללמוד סגנון: מעלים דף פתור, והשוליים, גובה השורה וההזחה נמדדים ממנו לאישורך.</p>
       )}
     </section>
   );

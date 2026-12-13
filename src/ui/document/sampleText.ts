@@ -12,3 +12,25 @@ export const SAMPLE_TEXT = `שאלה 1
 לסיכום:
 1. ההסתברות קטנה ככל שמתרחקים מהתוחלת.
 2. הקירוב הנורמלי טוב יותר כאשר n גדול.`;
+
+
+/** Hebrew with LaTeX: loaded by a button in the editor. */
+export const STOCHASTIC_SAMPLE = String.raw`שאלה 1 - שרשרת מרקוב
+
+נתונה שרשרת מרקוב $X_n$ על המצבים $\{0, 1, 2\}$ עם מטריצת המעבר:
+$$P = \begin{pmatrix} 0.5 & 0.3 & 0.2 \\ 0.2 & 0.6 & 0.2 \\ 0.1 & 0.4 & 0.5 \end{pmatrix}$$
+השרשרת פריקה ואי-פריודית, ולכן קיימת התפלגות סטציונרית יחידה $\pi = \pi P$, והיא הגבול $\lim_{t \to \infty} P_{ij}^{(t)} = \pi_j$.
+
+שאלה 2 - תור M/M/1/K
+
+א. נסמן $\rho = \lambda/\mu$ ונניח $\rho \ne 1$. ממשוואות האיזון $\lambda \pi_{i-1} = \mu \pi_i$ נקבל $\pi_i = \rho^i \pi_0$, וסכום ההסתברויות הוא:
+$$\sum_{i=0}^{K} \pi_i = 1$$
+ב. נציב ונחלץ את $\pi_0$:
+$$\begin{aligned}
+1 &= \sum_{i=0}^{K} \rho^i \pi_0 = \pi_0 \cdot \frac{1-\rho^{K+1}}{1-\rho} \\
+\pi_0 &= \frac{1-\rho}{1-\rho^{K+1}} \\
+\pi_i &= \frac{(1-\rho)\rho^i}{1-\rho^{K+1}}
+\end{aligned}$$
+ג. זמן השירות מתפלג מעריכית, ולכן:
+$$P(S > t) = \int_t^\infty \mu e^{-\mu x} dx = e^{-\mu t}, \quad \sigma_S = \sqrt{\frac{1}{\mu^2}} = \frac{1}{\mu}$$
+ד. מספר הלקוחות שנחסמו מתוך 10 מתפלג בינומית עם הפרמטרים (n=10, p=0.3), ולכן התוחלת היא E(X) = 10 · 0.3 = 3 לקוחות.`;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createDemoProfile } from "../../core/handwriting/demo/demoProfile";
+import { completeDemoProfile, createDemoProfile } from "../../core/handwriting/demo/demoProfile";
 import { createProfile } from "../../core/handwriting/profile";
 import type { HandwritingProfile } from "../../core/handwriting/types";
 import * as store from "../../infra/profileStore";
@@ -44,7 +44,7 @@ export function useProfiles(): { data: Profiles | null; error: string | null } {
     let cancelled = false;
     (async () => {
       const loaded = await store.loadProfiles();
-      let { profiles } = loaded;
+      let profiles = loaded.profiles.map((profile) => completeDemoProfile(profile));
       if (profiles.length === 0) {
         profiles = [createDemoProfile(DEMO_ID, now())];
         await store.saveProfile(profiles[0]!);

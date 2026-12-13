@@ -5,7 +5,7 @@ import { FULL_CROP, type Crop } from "./crop";
 /** Everything about the paper and the pen that the user sets. */
 export type PageSettings = Pick<
   LayoutOptions,
-  "background" | "backgroundImage" | "margins" | "glyphSize" | "linePitch" | "paragraphSpacing" | "sectionIndent" | "penWidth" | "ink"
+  "background" | "backgroundImage" | "margins" | "glyphSize" | "linePitch" | "paragraphSpacing" | "sectionIndent" | "mathAlign" | "penWidth" | "ink"
 >;
 
 export interface Question {
@@ -29,11 +29,11 @@ export interface StudioDocument {
   variation: Variation;
 }
 
-const { background, backgroundImage, margins, glyphSize, linePitch, paragraphSpacing, sectionIndent, penWidth, ink } =
+const { background, backgroundImage, margins, glyphSize, linePitch, paragraphSpacing, sectionIndent, mathAlign, penWidth, ink } =
   DEFAULT_OPTIONS;
 
 export const DEFAULT_PAGE: PageSettings = {
-  background, backgroundImage, margins, glyphSize, linePitch, paragraphSpacing, sectionIndent, penWidth, ink,
+  background, backgroundImage, margins, glyphSize, linePitch, paragraphSpacing, sectionIndent, mathAlign, penWidth, ink,
 };
 
 export const createDocument = (text: string): StudioDocument => ({

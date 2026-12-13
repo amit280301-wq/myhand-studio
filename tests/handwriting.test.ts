@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALL_CHARS, CHAR_GROUPS, canonicalChar } from "../src/core/handwriting/charset";
 import { charStatus, coverageReport, missingForText } from "../src/core/handwriting/coverage";
-import { createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
+import { completeDemoProfile, createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
 import { DEFAULT_BEARING, normalizeStrokes, pressureFromSpeed } from "../src/core/handwriting/normalize";
 import { addVariants, createProfile, removeVariant, renameProfile } from "../src/core/handwriting/profile";
 import { toSvgPath, variantOutlines } from "../src/core/handwriting/render";
@@ -146,20 +146,27 @@ describe("profile and coverage", () => {
 
   it("lists what a text needs but the profile lacks", () => {
     expect(missingForText(demo, "שלום World 2+2=4\n“כן”")).toEqual([]);
-    expect(missingForText(demo, "α ∈ α é")).toEqual(["α", "∈", "é"]);
+    expect(missingForText(demo, "ж ∈ ж é")).toEqual(["ж", "é"]);
   });
 });
 
 describe("demo profile", () => {
-  it("has 5 different variants of every Hebrew, Latin, digit and punctuation character", () => {
+  it("has 5 different variants of every supported character", () => {
     expect(demo.isDemo).toBe(true);
-    for (const { id, chars } of CHAR_GROUPS) {
-      if (id === "math" || id === "greek") continue;
+    for (const { chars } of CHAR_GROUPS) {
       for (const char of chars) {
         const shapes = demo.glyphs[char]?.map((v) => JSON.stringify(v.strokes)) ?? [];
         expect(new Set(shapes).size, char).toBe(TARGET_VARIANTS);
       }
     }
+  });
+
+  it("adds new characters to a saved starter profile, and to no other", () => {
+    const { π, ...glyphs } = demo.glyphs;
+    const own = { ...glyphs, א: [padVariant("mine")] };
+    expect(completeDemoProfile({ ...demo, glyphs: own }).glyphs).toEqual({ ...own, π });
+    const real = { ...demo, isDemo: false, glyphs: own };
+    expect(completeDemoProfile(real)).toBe(real);
   });
 
   it("is deterministic and has plausible proportions", () => {

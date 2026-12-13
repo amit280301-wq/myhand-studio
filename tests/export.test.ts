@@ -11,7 +11,7 @@ import { drawScenePage } from "../src/infra/scenePng";
 import { renderPdf } from "./helpers/sheets";
 
 const profile = createDemoProfile("demo", "2026-01-01T00:00:00.000Z");
-const TEXT = "א. שלום עולם P(X=3)\nב. Central Limit Theorem";
+const TEXT = "א. שלום עולם P(X=3)\nב. Central Limit Theorem\n$$\\sqrt{\\frac{\\lambda}{2}} = \\begin{pmatrix} 1 \\\\ 0 \\end{pmatrix}$$";
 
 function redImage(): ImageAsset {
   const canvas = createCanvas(40, 20);

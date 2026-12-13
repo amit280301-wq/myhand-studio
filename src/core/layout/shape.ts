@@ -1,14 +1,16 @@
 import { canonicalChar } from "../handwriting/charset";
 import { VariantSelector } from "../handwriting/selector";
 import type { GlyphVariant, HandwritingProfile } from "../handwriting/types";
-import { createRng } from "../random/prng";
-import { mirroredAt, type BidiText } from "./bidi";
+import { shrinkToFit, type MathBox } from "../math/box";
+import { layoutMath, penFactor } from "../math/layout";
+import { parseMath, unknownCommands } from "../math/parser";
+import { createRng, type Rng } from "../random/prng";
+import { MATH_CHAR, findWords, mirroredAt, type BidiText } from "./bidi";
+import type { Paragraph } from "./inlineMath";
 import type { LayoutOptions } from "./options";
 
 /** A character with its variant and jitter chosen, but not its position. */
-export interface ShapedGlyph {
-  /** Index in the bidi text. */
-  index: number;
+export interface WrittenGlyph {
   char: string;
   /** Null when the profile cannot write this character. */
   variant: GlyphVariant | null;
@@ -25,20 +27,39 @@ export interface ShapedGlyph {
   advance: number;
 }
 
+/** A part of a word; `index` is its place in the bidi text. */
+export type ShapedPiece = { index: number; length: number; advance: number } & (
+  | { kind: "glyph"; glyph: WrittenGlyph }
+  /** A space inside an expression that stays on one line. */
+  | { kind: "space" }
+  | { kind: "math"; box: MathBox }
+);
+
 export interface ShapedWord {
-  glyphs: ShapedGlyph[];
+  pieces: ShapedPiece[];
   width: number;
   /** Space before this word when it does not start a line. */
   gap: number;
 }
 
+/** What the characters of one word (or formula) have in common. */
+export interface Hand {
+  size: number;
+  slant: number;
+  dy: number;
+  pen: number;
+  opacity: number;
+}
+
 /** Glyph units. */
 const PLACEHOLDER_ADVANCE = 0.8;
 const WORD_GAP = 0.62;
+const EXPRESSION_GAP = 0.5;
 
 /** Turns text into glyphs. Keeps the variant history, so use one Shaper per document. */
 export class Shaper {
   readonly missing = new Map<string, number>();
+  readonly unknownCommands = new Map<string, number>();
   readonly #selector: VariantSelector;
   readonly #profile: HandwritingProfile;
   readonly #options: LayoutOptions;
@@ -50,78 +71,143 @@ export class Shaper {
   }
 
   /** Words in logical order. Words wider than `maxWidth` are cut into pieces that fit. */
-  shape(bidi: BidiText, key: string, maxWidth: number): ShapedWord[] {
-    return [...bidi.text.matchAll(/\S+/g)].flatMap((match, i) =>
-      splitWide(this.#word(bidi, match[0], match.index, `${key}/${i}`), maxWidth),
-    );
+  shape({ bidi, formulas }: Paragraph, key: string, maxWidth: number): ShapedWord[] {
+    let formula = 0;
+    return findWords(bidi).flatMap(({ start, end }, i) => {
+      const inside = bidi.text.slice(start, end).split(MATH_CHAR).length - 1;
+      const word = this.#word(bidi, start, end, `${key}/${i}`, formulas.slice(formula, (formula += inside)), maxWidth);
+      return splitWide(word, maxWidth);
+    });
+  }
+
+  /** A formula on its own lines. `rowPitch` as in `MathOptions`. */
+  display(source: string, key: string, rowPitch: number | null): MathBox {
+    return this.#math(source, key, true, rowPitch);
+  }
+
+  #math(source: string, key: string, display: boolean, rowPitch: number | null): MathBox {
+    const { seed, glyphSize, penWidth, variation } = this.#options;
+    const node = parseMath(source);
+    for (const command of unknownCommands(node)) count(this.unknownCommands, command);
+    const wobble = (variation.slant + variation.baseline) / 2;
+    const options = { shaper: this, size: glyphSize, penWidth, wobble, display, rowPitch };
+    return layoutMath(node, options, createRng(seed, `math/${key}`));
   }
 
   /** Every word has its own random stream, so an edit does not change the jitter of other words. */
-  #word(bidi: BidiText, text: string, start: number, key: string): ShapedWord {
-    const { seed, variation, glyphSize, penWidth } = this.#options;
+  #word(bidi: BidiText, start: number, end: number, key: string, formulas: readonly string[], maxWidth: number): ShapedWord {
+    const { seed, variation, glyphSize } = this.#options;
     const rng = createRng(seed, `jitter/${key}`);
-    const word = {
+    const hand = this.hand(rng);
+    const gap = glyphSize * Math.max(0.35, WORD_GAP + rng.gaussian(0.1 * variation.spacing));
+    const pieces: ShapedPiece[] = [];
+    let index = start;
+    let formula = 0;
+    for (const raw of bidi.text.slice(start, end)) {
+      const at = { index, length: raw.length };
+      index += raw.length;
+      if (/\p{Cf}/u.test(raw)) continue; // direction marks
+      if (raw === MATH_CHAR) {
+        const box = shrinkToFit(this.#math(formulas[formula] ?? "", `${key}/${formula}`, false, null), maxWidth);
+        formula++;
+        pieces.push({ ...at, kind: "math", box, advance: box.width });
+      } else if (/\s/.test(raw)) {
+        const advance = glyphSize * Math.max(0.3, EXPRESSION_GAP + rng.gaussian(0.06 * variation.spacing));
+        pieces.push({ ...at, kind: "space", advance });
+      } else {
+        const glyph = this.write(charCandidates(bidi, at.index, raw), rng, hand);
+        pieces.push({ ...at, kind: "glyph", glyph, advance: glyph.advance });
+      }
+    }
+    return { pieces, width: totalAdvance(pieces), gap };
+  }
+
+  hand(rng: Rng): Hand {
+    const { variation } = this.#options;
+    return {
       size: rng.gaussian(0.025 * variation.size),
       slant: rng.gaussian(0.03 * variation.slant),
       dy: rng.gaussian(0.045 * variation.baseline),
       pen: rng.gaussian(0.03 * variation.strokeWidth),
-      ink: rng.gaussian(0.04 * variation.ink),
+      opacity: clamp(0.92 + rng.gaussian(0.04 * variation.ink), 0.6, 1),
     };
-    const gap = glyphSize * Math.max(0.35, WORD_GAP + rng.gaussian(0.1 * variation.spacing));
-    const glyphs: ShapedGlyph[] = [];
-    let index = start;
-    for (const raw of text) {
-      const at = index;
-      index += raw.length;
-      if (/\p{Cf}/u.test(raw)) continue; // direction marks
-      const { char, variant } = this.#glyph(bidi, at, raw);
-      const scale = glyphSize * clamp(1 + word.size + rng.gaussian(0.035 * variation.size), 0.75, 1.25);
-      glyphs.push({
-        index: at,
-        char,
-        variant,
-        scale,
-        slant: clamp(word.slant + rng.gaussian(0.025 * variation.slant), -0.3, 0.3),
-        rotation: clamp(rng.gaussian(0.018 * variation.slant), -0.12, 0.12),
-        dy: glyphSize * clamp(word.dy + rng.gaussian(0.025 * variation.baseline), -0.25, 0.25),
-        penWidth: penWidth * clamp(1 + word.pen + rng.gaussian(0.045 * variation.strokeWidth), 0.6, 1.4),
-        opacity: clamp(0.92 + word.ink + rng.gaussian(0.035 * variation.ink), 0.6, 1),
-        advance: scale * (variant?.advance ?? PLACEHOLDER_ADVANCE),
-      });
-    }
-    return { glyphs, width: totalAdvance(glyphs), gap };
   }
 
-  #glyph(bidi: BidiText, index: number, raw: string): { char: string; variant: GlyphVariant | null } {
-    const plain = canonicalChar(raw);
-    const mirrored = mirroredAt(bidi, index, raw);
-    const candidates = mirrored === null ? [plain] : [canonicalChar(mirrored), plain];
-    for (const char of candidates) {
+  /** Writes the first of `candidates` that the profile has. `size` is relative to the normal text. */
+  write(candidates: readonly string[], rng: Rng, hand: Hand, size = 1): WrittenGlyph {
+    const { variation, glyphSize, penWidth } = this.#options;
+    const { char, variant } = this.#choose(candidates);
+    const base = glyphSize * size;
+    const scale = base * clamp(1 + hand.size + rng.gaussian(0.035 * variation.size), 0.75, 1.25);
+    return {
+      char,
+      variant,
+      scale,
+      slant: clamp(hand.slant + rng.gaussian(0.025 * variation.slant), -0.3, 0.3),
+      rotation: clamp(rng.gaussian(0.018 * variation.slant), -0.12, 0.12),
+      dy: base * clamp(hand.dy + rng.gaussian(0.025 * variation.baseline), -0.25, 0.25),
+      penWidth: penWidth * penFactor(size) * clamp(1 + hand.pen + rng.gaussian(0.045 * variation.strokeWidth), 0.6, 1.4),
+      opacity: clamp(hand.opacity + rng.gaussian(0.035 * variation.ink), 0.6, 1),
+      advance: scale * (variant?.advance ?? PLACEHOLDER_ADVANCE),
+    };
+  }
+
+  #choose(candidates: readonly string[]): { char: string; variant: GlyphVariant | null } {
+    const chars = candidates.map(canonicalChar);
+    for (const char of chars) {
       const variants = this.#profile.glyphs[char];
       if (variants?.length) return { char, variant: variants[this.#selector.next(char, variants.length)]! };
     }
-    const char = candidates[0]!;
-    this.missing.set(char, (this.missing.get(char) ?? 0) + 1);
+    const char = chars[0]!;
+    count(this.missing, char);
     return { char, variant: null };
   }
 }
 
-function splitWide(word: ShapedWord, maxWidth: number): ShapedWord[] {
-  if (word.glyphs.length === 0) return [];
-  if (word.width <= maxWidth) return [word];
-  const pieces: ShapedGlyph[][] = [[]];
-  let used = 0;
-  for (const glyph of word.glyphs) {
-    if (used + glyph.advance > maxWidth && pieces.at(-1)!.length > 0) {
-      pieces.push([]);
-      used = 0;
-    }
-    pieces.at(-1)!.push(glyph);
-    used += glyph.advance;
-  }
-  // No room is left beside a full piece, but the last one can share its line.
-  return pieces.map((glyphs, i) => ({ glyphs, width: totalAdvance(glyphs), gap: i === 0 ? word.gap : 0 }));
+/** A bracket in right-to-left text is written as its mirror image. */
+function charCandidates(bidi: BidiText, index: number, raw: string): string[] {
+  const mirrored = mirroredAt(bidi, index, raw);
+  return mirrored === null ? [raw] : [mirrored, raw];
 }
 
-const totalAdvance = (glyphs: readonly ShapedGlyph[]): number => glyphs.reduce((sum, g) => sum + g.advance, 0);
+const count = (counts: Map<string, number>, key: string): void => void counts.set(key, (counts.get(key) ?? 0) + 1);
+
+/** Cuts a word at its inner spaces if it has any, and between characters otherwise. */
+function splitWide(word: ShapedWord, maxWidth: number): ShapedWord[] {
+  if (word.pieces.length === 0) return [];
+  if (word.width <= maxWidth) return [word];
+  if (word.pieces.some((piece) => piece.kind === "space")) {
+    const words: ShapedWord[] = [];
+    let gap = word.gap;
+    let pieces: ShapedPiece[] = [];
+    const flush = (): void => {
+      if (pieces.length > 0) words.push({ pieces, width: totalAdvance(pieces), gap });
+      pieces = [];
+    };
+    for (const piece of word.pieces) {
+      if (piece.kind !== "space") {
+        pieces.push(piece);
+        continue;
+      }
+      flush();
+      gap = piece.advance;
+    }
+    flush();
+    return words.flatMap((part) => splitWide(part, maxWidth));
+  }
+  const parts: ShapedPiece[][] = [[]];
+  let used = 0;
+  for (const piece of word.pieces) {
+    if (used + piece.advance > maxWidth && parts.at(-1)!.length > 0) {
+      parts.push([]);
+      used = 0;
+    }
+    parts.at(-1)!.push(piece);
+    used += piece.advance;
+  }
+  // No room is left beside a full piece, but the last one can share its line.
+  return parts.map((pieces, i) => ({ pieces, width: totalAdvance(pieces), gap: i === 0 ? word.gap : 0 }));
+}
+
+const totalAdvance = (pieces: readonly ShapedPiece[]): number => pieces.reduce((sum, p) => sum + p.advance, 0);
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));

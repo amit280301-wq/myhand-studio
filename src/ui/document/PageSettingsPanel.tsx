@@ -1,5 +1,5 @@
 import type { PageSettings } from "../../core/document/document";
-import { BLUE_INK } from "../../core/layout/options";
+import { BLACK_INK, BLUE_INK } from "../../core/layout/options";
 import type { Rgb } from "../../core/types";
 import { readImageAsset } from "../../infra/imageAssets";
 import { cssColor } from "../../infra/scenePng";
@@ -17,7 +17,7 @@ const BACKGROUNDS: readonly (readonly [PageSettings["background"], string])[] = 
 
 const INKS: readonly (readonly [string, Rgb])[] = [
   ["כחול", BLUE_INK],
-  ["שחור", [0.09, 0.09, 0.11]],
+  ["שחור", BLACK_INK],
   ["אדום", [0.75, 0.12, 0.14]],
 ];
 
@@ -99,6 +99,16 @@ export function PageSettingsPanel({ page, onChange }: Props) {
         format={(v) => `${v} ש׳`}
         onChange={(paragraphSpacing) => onChange({ paragraphSpacing })}
       />
+      <label className="field">
+        נוסחאות בשורה נפרדת
+        <select
+          value={page.mathAlign}
+          onChange={(e) => onChange({ mathAlign: e.target.value as PageSettings["mathAlign"] })}
+        >
+          <option value="center">במרכז</option>
+          <option value="left">בצד שמאל</option>
+        </select>
+      </label>
       <Slider label="הזחת סעיף" min={0} max={80} step={1} value={page.sectionIndent} format={points} onChange={(sectionIndent) => onChange({ sectionIndent })} />
       <fieldset className="margins">
         <legend>שוליים (נק׳)</legend>

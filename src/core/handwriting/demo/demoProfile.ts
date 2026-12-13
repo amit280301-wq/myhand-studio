@@ -4,20 +4,30 @@ import type { SamplePoint } from "../../types";
 import { buildVariant } from "../normalize";
 import { createProfile } from "../profile";
 import { TARGET_VARIANTS, type GlyphVariant, type HandwritingProfile, type Stroke } from "../types";
+import { MATH_SHAPES } from "./mathShapes";
 import { DEMO_SHAPES } from "./shapes";
 
 export const DEMO_PROFILE_NAME = "כתב לדוגמה";
 const DEMO_SEED = 20240;
+const SHAPES: Readonly<Record<string, string>> = { ...DEMO_SHAPES, ...MATH_SHAPES };
 const SAMPLE_STEP = 0.06;
 const SAMPLE_MS = 8;
 
 /** The starter profile: made-up handwriting, so the app works before any capture. */
 export function createDemoProfile(id: string, now: string, seed = DEMO_SEED): HandwritingProfile {
   const profile = createProfile(id, DEMO_PROFILE_NAME, now);
-  for (const char of Object.keys(DEMO_SHAPES)) {
-    profile.glyphs[char] = Array.from({ length: TARGET_VARIANTS }, (_, i) => demoVariant(char, i, seed));
+  return completeDemoProfile({ ...profile, isDemo: true }, seed);
+}
+
+/** Adds the characters a starter profile saved by an older version does not have yet. */
+export function completeDemoProfile(profile: HandwritingProfile, seed = DEMO_SEED): HandwritingProfile {
+  const missing = profile.isDemo ? Object.keys(SHAPES).filter((char) => !profile.glyphs[char]) : [];
+  if (missing.length === 0) return profile;
+  const glyphs = { ...profile.glyphs };
+  for (const char of missing) {
+    glyphs[char] = Array.from({ length: TARGET_VARIANTS }, (_, i) => demoVariant(char, i, seed));
   }
-  return { ...profile, isDemo: true };
+  return { ...profile, glyphs };
 }
 
 function demoVariant(char: string, index: number, seed: number): GlyphVariant {
@@ -41,7 +51,7 @@ export function demoSkeleton(char: string): XY[][] {
 
 /** Strokes, each a list of smooth pieces that meet at sharp corners. */
 function demoShape(char: string): XY[][][] {
-  const shape = DEMO_SHAPES[char];
+  const shape = SHAPES[char];
   if (shape === undefined) throw new Error(`No demo shape for "${char}"`);
   return shape.split("|").map((stroke) => {
     const pieces: XY[][] = [[]];

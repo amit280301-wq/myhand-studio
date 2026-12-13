@@ -25,6 +25,8 @@ export interface LayoutOptions {
   paragraphSpacing: number;
   /** Least indent of section text from its label's edge, in points. */
   sectionIndent: number;
+  /** Where formulas on their own lines go between the margins. */
+  mathAlign: "center" | "left";
   /** Height of one glyph unit (the x-height), in points. */
   glyphSize: number;
   /** Nominal pen width in points. */
@@ -33,6 +35,10 @@ export interface LayoutOptions {
   seed: number;
   variation: Variation;
 }
+
+/** Whether the paper has printed rules, which the writing then stands on. */
+export const isLined = ({ background }: Pick<LayoutOptions, "background">): boolean =>
+  background === "ruled" || background === "grid";
 
 export const uniformVariation = (amount: number): Variation => ({
   size: amount,
@@ -44,6 +50,7 @@ export const uniformVariation = (amount: number): Variation => ({
 });
 
 export const BLUE_INK: Rgb = [0.1, 0.22, 0.62];
+export const BLACK_INK: Rgb = [0.09, 0.09, 0.11];
 
 export const DEFAULT_OPTIONS: LayoutOptions = {
   page: A4,
@@ -54,6 +61,7 @@ export const DEFAULT_OPTIONS: LayoutOptions = {
   linePitch: 25,
   paragraphSpacing: 0,
   sectionIndent: 21,
+  mathAlign: "center",
   glyphSize: 9.5,
   penWidth: 1.05,
   ink: BLUE_INK,

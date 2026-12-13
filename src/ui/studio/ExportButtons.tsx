@@ -26,7 +26,7 @@ export function ExportButtons({ scene }: { scene: Scene }) {
       </button>
       {busy && <span className="hint">מייצא…</span>}
       {error && <p className="notice notice-error">{error}</p>}
-      {scene.warnings.length > 0 && <p className="hint">תווים חסרים לא יופיעו בקובץ.</p>}
+      {scene.warnings.some(({ kind }) => kind === "missing-glyph") && <p className="hint">תווים חסרים לא יופיעו בקובץ.</p>}
     </div>
   );
 }
