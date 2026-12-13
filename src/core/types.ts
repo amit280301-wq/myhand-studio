@@ -28,14 +28,11 @@ export interface SceneStroke {
   glyphId: number;
 }
 
+/** Flat list of strokes, for calibration-style pages. Documents use `layout/scene.ts`. */
 export interface ScenePage {
   width: number;
   height: number;
   strokes: SceneStroke[];
-}
-
-export interface Scene {
-  pages: ScenePage[];
 }
 
 export const A4 = { width: 595.28, height: 841.89 } as const;

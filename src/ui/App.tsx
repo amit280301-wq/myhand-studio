@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Placeholder } from "./components/Placeholder";
 import { HandwritingPage } from "./handwriting/HandwritingPage";
+import { INITIAL_SETTINGS } from "./studio/settings";
+import { StudioPage } from "./studio/StudioPage";
 
 const TABS = [
   { id: "handwriting", label: "הכתב שלי" },
@@ -12,6 +14,8 @@ type TabId = (typeof TABS)[number]["id"];
 
 export function App() {
   const [tab, setTab] = useState<TabId>("handwriting");
+  // Kept here so the text survives switching tabs.
+  const [studio, setStudio] = useState(INITIAL_SETTINGS);
   return (
     <div className="app">
       <header className="app-header">
@@ -31,9 +35,7 @@ export function App() {
         {tab === "create" && (
           <Placeholder title="יצירת מסמך" text="כאן יוקלדו התשובות ויצורפו השאלות. המסך הזה עדיין לא נבנה." />
         )}
-        {tab === "studio" && (
-          <Placeholder title="סטודיו" text="כאן תופיע תצוגת A4 חיה עם ייצוא ל-PDF. המסך הזה עדיין לא נבנה." />
-        )}
+        {tab === "studio" && <StudioPage settings={studio} onChange={setStudio} />}
       </main>
     </div>
   );
