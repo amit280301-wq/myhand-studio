@@ -1,6 +1,6 @@
 import { toSvgPath } from "../core/handwriting/render";
 import { pageRules, RULE_COLOR, RULE_WIDTH } from "../core/layout/rules";
-import { glyphOutlines, type ImageAsset, type Scene, type ScenePage } from "../core/layout/scene";
+import { glyphOutlines, paintOrder, type ImageAsset, type Scene, type ScenePage } from "../core/layout/scene";
 import type { Box, Rgb } from "../core/types";
 
 export const cssColor = (rgb: Rgb): string => `rgb(${rgb.map((c) => Math.round(c * 255)).join(", ")})`;
@@ -59,12 +59,12 @@ export function drawScenePage(
     context.lineTo(x2, y2);
   }
   context.stroke();
-  for (const item of items) if (item.kind === "image") drawImage(item.image, item.box);
-  context.fillStyle = cssColor(ink);
-  for (const item of items) {
-    if (item.kind !== "glyph") continue;
+  for (const item of paintOrder(items)) {
+    if (item.kind === "image") drawImage(item.image, item.box);
+    if (item.kind !== "glyph" && item.kind !== "highlight") continue;
+    context.fillStyle = cssColor(item.kind === "highlight" ? item.color : ink);
     context.globalAlpha = item.opacity;
     context.fill(new Path2D(toSvgPath(glyphOutlines(item))));
+    context.globalAlpha = 1;
   }
-  context.globalAlpha = 1;
 }

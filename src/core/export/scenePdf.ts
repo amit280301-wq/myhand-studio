@@ -16,7 +16,7 @@ import {
   type PDFPage,
 } from "pdf-lib";
 import { pageRules, RULE_COLOR, RULE_WIDTH } from "../layout/rules";
-import { glyphOutlines, type GlyphItem, type Scene, type ScenePage } from "../layout/scene";
+import { glyphOutlines, paintOrder, type GlyphItem, type HighlightItem, type Scene, type ScenePage } from "../layout/scene";
 import { pathOperators, round } from "../pdf/flat";
 import type { Box, Rgb } from "../types";
 
@@ -43,9 +43,6 @@ function drawPage(doc: PDFDocument, source: ScenePage, ink: Rgb, images: Readonl
   const { background } = source;
   if (background.kind === "image") drawImage(page, images.get(background.image)!, background.box);
   else drawRules(page, source);
-  for (const item of source.items) {
-    if (item.kind === "image") drawImage(page, images.get(item.image)!, item.box);
-  }
 
   const states = new Map<number, PDFName>();
   const opacityState = (opacity: number): PDFName => {
@@ -57,19 +54,23 @@ function drawPage(doc: PDFDocument, source: ScenePage, ink: Rgb, images: Readonl
     }
     return name;
   };
-  page.pushOperators(pushGraphicsState(), setFillingRgbColor(...ink));
-  // One call per glyph: a full page has too many operators for a single argument list.
-  for (const item of source.items) {
-    if (item.kind === "glyph") page.pushOperators(...glyphOperators(item, source.height, opacityState(item.opacity)));
+  // One call per item: a full page has too many operators for a single argument list.
+  for (const item of paintOrder(source.items)) {
+    if (item.kind === "image") drawImage(page, images.get(item.image)!, item.box);
+    if (item.kind !== "glyph" && item.kind !== "highlight") continue;
+    const color = item.kind === "highlight" ? item.color : ink;
+    page.pushOperators(...fillOperators(item, source.height, color, opacityState(item.opacity)));
   }
-  page.pushOperators(popGraphicsState());
 }
 
-/** One fill for the whole glyph, so that crossing strokes do not darken each other. */
-const glyphOperators = (glyph: GlyphItem, pageHeight: number, opacity: PDFName): PDFOperator[] => [
+/** One fill for the whole item, so that crossing strokes do not darken each other. */
+const fillOperators = (item: GlyphItem | HighlightItem, pageHeight: number, color: Rgb, opacity: PDFName): PDFOperator[] => [
+  pushGraphicsState(),
+  setFillingRgbColor(...color),
   setGraphicsState(opacity),
-  ...glyphOutlines(glyph).flatMap((path) => pathOperators(path, pageHeight)),
+  ...glyphOutlines(item).flatMap((path) => pathOperators(path, pageHeight)),
   fill(),
+  popGraphicsState(),
 ];
 
 function drawRules(page: PDFPage, source: ScenePage): void {

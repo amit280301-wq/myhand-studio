@@ -24,6 +24,8 @@ export interface ScenePage {
   height: number;
   background: PageBackground;
   items: SceneItem[];
+  /** Which page break in the text started this page, counted from 0; not set when the text just went on. */
+  startedBy?: number;
 }
 
 export type PageBackground =
@@ -38,7 +40,7 @@ export type PageBackground =
 export type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
 
 interface PlacedItem {
-  /** Unique within the scene. */
+  /** Unique within the scene, see `itemId.ts`. */
   id: string;
   char: string;
   /** Words are numbered through the whole scene in reading order. */
@@ -77,7 +79,25 @@ export interface ImageItem {
   box: Box;
 }
 
-export type SceneItem = GlyphItem | PlaceholderItem | ImageItem;
+/** Marker strokes under the ink. All strokes are one fill, so that they do not darken each other. */
+export interface HighlightItem {
+  kind: "highlight";
+  id: string;
+  /** In points around the middle of the marked area. */
+  strokes: readonly Stroke[];
+  transform: Matrix;
+  penWidth: number;
+  color: Rgb;
+  opacity: number;
+}
+
+export type SceneItem = GlyphItem | PlaceholderItem | ImageItem | HighlightItem;
+
+const PAINT_ORDER: Readonly<Record<SceneItem["kind"], number>> = { image: 0, highlight: 1, placeholder: 2, glyph: 2 };
+
+/** Items from the paper upwards. Preview and export must all draw in this order. */
+export const paintOrder = (items: readonly SceneItem[]): SceneItem[] =>
+  [...items].sort((a, b) => PAINT_ORDER[a.kind] - PAINT_ORDER[b.kind]);
 
 export interface LayoutWarning {
   /** "unknown-command": LaTeX that was written out as its name. */
@@ -87,8 +107,8 @@ export interface LayoutWarning {
   count: number;
 }
 
-/** Filled outlines in page space. Preview and export must both draw glyphs with this. */
-export function glyphOutlines({ strokes, transform, penWidth }: GlyphItem): CubicPath[] {
+/** Filled outlines in page space. Preview and export must both draw glyphs and highlights with this. */
+export function glyphOutlines({ strokes, transform, penWidth }: Pick<GlyphItem, "strokes" | "transform" | "penWidth">): CubicPath[] {
   const [a, b, c, d, e, f] = transform;
   return strokes.map((stroke) =>
     strokeOutline(

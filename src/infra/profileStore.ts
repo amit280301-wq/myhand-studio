@@ -1,7 +1,7 @@
 import type { HandwritingProfile } from "../core/handwriting/types";
 import { db } from "./db";
 
-const ACTIVE_KEY = "activeProfileId";
+export const ACTIVE_KEY = "activeProfileId";
 
 export async function loadProfiles(): Promise<{ profiles: HandwritingProfile[]; activeId: string | undefined }> {
   const database = await db();

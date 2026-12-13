@@ -1,14 +1,12 @@
-import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { cropBetween, cropPixels } from "../src/core/document/crop";
-import { createDocument, createQuestion, documentOptions, withDefaults } from "../src/core/document/document";
+import { createDocument, createQuestion, documentOptions, withDefaults, type Question } from "../src/core/document/document";
 import { createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
 import { visualString } from "../src/core/layout/bidi";
 import { nextSectionLabel } from "../src/core/layout/blocks";
 import { layoutDocument } from "../src/core/layout/layout";
 import { DEFAULT_OPTIONS, uniformVariation, type LayoutOptions } from "../src/core/layout/options";
 import type { GlyphItem, ImageAsset, ImageItem, Scene } from "../src/core/layout/scene";
-import { loadDocument, saveDocument } from "../src/infra/documentStore";
 
 const profile = createDemoProfile("demo", "2026-01-01T00:00:00.000Z");
 const asset = (width: number, height: number): ImageAsset => ({ mime: "image/png", data: new Uint8Array([1]), width, height });
@@ -86,18 +84,19 @@ describe("crop", () => {
 });
 
 describe("document", () => {
-  it("is stored with its pictures and gets new fields on load", async () => {
-    expect(await loadDocument()).toBeNull();
-    const document = { ...createDocument("שלום"), question: createQuestion(asset(3, 2)) };
-    await saveDocument(document);
-    expect(await loadDocument()).toEqual(document);
-    expect(withDefaults({ text: "א" }).page.linePitch).toBe(linePitch);
+  it("gets new fields on load", () => {
+    const { keepWithAnswer: _, ...question } = createQuestion(asset(3, 2));
+    const old = withDefaults({ text: "א", question: question as Question });
+    expect(old.page).toMatchObject({ linePitch, labelMark: "none", pageNumbers: false });
+    expect(old.edits).toEqual({});
+    // Old documents keep their layout.
+    expect(old.question!.keepWithAnswer).toBe(false);
   });
 
   it("only passes the cropped picture on to the layout", () => {
     const question = { ...createQuestion(asset(3, 2)), image: asset(1, 1), width: 0.4 };
     const options = documentOptions({ ...createDocument(""), question, amount: 2 });
-    expect(options.question).toEqual({ image: question.image, width: 0.4 });
+    expect(options.question).toEqual({ image: question.image, width: 0.4, keepWithAnswer: true });
     expect(options.variation!.size).toBe(2);
   });
 });

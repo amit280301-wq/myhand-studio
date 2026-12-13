@@ -2,6 +2,7 @@ import { Path2D, createCanvas, loadImage } from "@napi-rs/canvas";
 import { PDFDocument } from "pdf-lib";
 import { OPS, getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { beforeAll, describe, expect, it } from "vitest";
+import { itemBox } from "../src/core/geometry/sceneBox";
 import { createScenePdf } from "../src/core/export/scenePdf";
 import type { RgbaImage } from "../src/core/handwriting/extract/bitmap";
 import { createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
@@ -67,8 +68,8 @@ describe("PNG export", () => {
     Object.assign(globalThis, { Path2D });
   });
 
-  it("looks like the PDF", async () => {
-    const scene = withImage(layoutDocument(TEXT, profile));
+  /** The first page of both exports, at 2 pixels per point. */
+  const renderBoth = async (scene: Scene): Promise<{ pdf: RgbaImage; png: RgbaImage }> => {
     const pdf = await renderPdf(await createScenePdf(scene), 2);
     const canvas = createCanvas(pdf.width, pdf.height);
     const context = canvas.getContext("2d");
@@ -80,7 +81,12 @@ describe("PNG export", () => {
       scene.ink,
       new Map([["red", red as unknown as CanvasImageSource]]),
     );
-    const png = context.getImageData(0, 0, pdf.width, pdf.height);
+    const { data } = context.getImageData(0, 0, pdf.width, pdf.height);
+    return { pdf, png: { width: pdf.width, height: pdf.height, data } };
+  };
+
+  it("looks like the PDF", async () => {
+    const { pdf, png } = await renderBoth(withImage(layoutDocument(TEXT, profile)));
     let different = 0;
     let ink = 0;
     for (let i = 0; i < png.data.length; i += 4) {
@@ -89,5 +95,29 @@ describe("PNG export", () => {
     }
     expect(ink).toBeGreaterThan(1000);
     expect(different).toBeLessThan(ink * 0.03);
+  });
+
+  it("has the same marker, label marks and moved items as the PDF", async () => {
+    const edits = { "b0/w0": { highlight: true, dx: -60, dy: 200, scale: 2 } };
+    const scene = withImage(layoutDocument(TEXT, profile, { edits, labelMark: "circle", pageNumbers: true, background: "blank" }));
+    const { pdf, png } = await renderBoth(scene);
+    const yellow = ({ data }: RgbaImage): number[] => {
+      const found: number[] = [];
+      for (let i = 0; i < data.length; i += 4) if (data[i]! > 240 && data[i + 1]! > 240 && data[i + 2]! < 170) found.push(i);
+      return found;
+    };
+    const inPdf = new Set(yellow(pdf));
+    const inPng = yellow(png);
+    expect(inPdf.size).toBeGreaterThan(2000);
+    expect(inPng.filter((i) => !inPdf.has(i)).length).toBeLessThan(inPdf.size * 0.03);
+    expect(Math.abs(inPng.length - inPdf.size)).toBeLessThan(inPdf.size * 0.03);
+    // Ink lies on the marker.
+    const marker = scene.pages[0]!.items.find((item) => item.kind === "highlight")!;
+    const { minX, minY, maxX, maxY } = itemBox(marker);
+    let dark = 0;
+    for (let y = Math.ceil(minY * 2); y < maxY * 2; y++) {
+      for (let x = Math.ceil(minX * 2); x < maxX * 2; x++) if (pixel(pdf, x, y)[0]! < 120) dark++;
+    }
+    expect(dark).toBeGreaterThan(200);
   });
 });

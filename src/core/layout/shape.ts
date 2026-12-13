@@ -4,9 +4,10 @@ import type { GlyphVariant, HandwritingProfile } from "../handwriting/types";
 import { shrinkToFit, type MathBox } from "../math/box";
 import { layoutMath, penFactor } from "../math/layout";
 import { parseMath, unknownCommands } from "../math/parser";
-import { createRng, type Rng } from "../random/prng";
+import { createRng, hashString, type Rng } from "../random/prng";
 import { MATH_CHAR, findWords, mirroredAt, type BidiText } from "./bidi";
 import type { Paragraph } from "./inlineMath";
+import { lineage } from "./itemId";
 import type { LayoutOptions } from "./options";
 
 /** A character with its variant and jitter chosen, but not its position. */
@@ -23,12 +24,12 @@ export interface WrittenGlyph {
   dy: number;
   penWidth: number;
   opacity: number;
-  /** In points. */
+  /** Space on the line in points. A variant of another width is centred in it. */
   advance: number;
 }
 
 /** A part of a word; `index` is its place in the bidi text. */
-export type ShapedPiece = { index: number; length: number; advance: number } & (
+export type ShapedPiece = { id: string; index: number; length: number; advance: number } & (
   | { kind: "glyph"; glyph: WrittenGlyph }
   /** A space inside an expression that stays on one line. */
   | { kind: "space" }
@@ -70,19 +71,52 @@ export class Shaper {
     this.#selector = new VariantSelector(options.seed);
   }
 
-  /** Words in logical order. Words wider than `maxWidth` are cut into pieces that fit. */
-  shape({ bidi, formulas }: Paragraph, key: string, maxWidth: number): ShapedWord[] {
+  /**
+   * Words in logical order. Words wider than `maxWidth` are cut into pieces that fit.
+   * `key` selects the random stream; word i gets the id `idPrefix` + i.
+   */
+  shape({ bidi, formulas }: Paragraph, key: string, idPrefix: string, maxWidth: number): ShapedWord[] {
     let formula = 0;
     return findWords(bidi).flatMap(({ start, end }, i) => {
+      const id = `${idPrefix}${i}`;
       const inside = bidi.text.slice(start, end).split(MATH_CHAR).length - 1;
-      const word = this.#word(bidi, start, end, `${key}/${i}`, formulas.slice(formula, (formula += inside)), maxWidth);
-      return splitWide(word, maxWidth);
+      const sources = formulas.slice(formula, (formula += inside));
+      const write = (shaper: Shaper): ShapedWord => shaper.#word(bidi, start, end, id, `${key}/${i}`, sources, maxWidth);
+      const word = write(this);
+      const fresh = this.#rewriter(lineage(id));
+      const pieces = fresh ? write(fresh).pieces.map((piece, at) => intoSlot(piece, word.pieces[at]!)) : word.pieces;
+      return splitWide({ ...word, pieces }, maxWidth);
     });
   }
 
   /** A formula on its own lines. `rowPitch` as in `MathOptions`. */
-  display(source: string, key: string, rowPitch: number | null): MathBox {
-    return this.#math(source, key, true, rowPitch);
+  display(source: string, key: string, rowPitch: number | null, id = `b${key}/m0`): MathBox {
+    return this.#formula(id, lineage(id), (shaper) => shaper.#math(source, key, true, rowPitch));
+  }
+
+  /**
+   * Writes anew what is in `ids`, or returns null when nothing was asked for. It has its own
+   * random streams and variant history, so the rest of the document does not change.
+   */
+  #rewriter(ids: readonly string[]): Shaper | null {
+    const { seed, edits } = this.#options;
+    const bumps = ids.flatMap((id) => (edits[id]?.regen ? [`${id}:${edits[id].regen}`] : []));
+    return bumps.length > 0 ? new Shaper(this.#profile, { ...this.#options, seed: hashString(`${seed}/${bumps.join("|")}`) }) : null;
+  }
+
+  #formula(id: string, owners: readonly string[], write: (shaper: Shaper) => MathBox): MathBox {
+    const box = write(this);
+    const fresh = this.#rewriter(owners);
+    const { parts, ...size } = fresh ? intoBox(write(fresh), box) : box;
+    const chosen = parts.map((part, i) => (part.kind === "glyph" ? { ...part, glyph: this.#chosen(part.glyph, `${id}/p${i}`) } : part));
+    return { ...size, parts: chosen };
+  }
+
+  /** Puts in the variant that the user chose, if the profile still has it. */
+  #chosen(glyph: WrittenGlyph, id: string): WrittenGlyph {
+    const wanted = this.#options.edits[id]?.variant;
+    const variant = wanted === undefined ? undefined : this.#profile.glyphs[glyph.char]?.find((v) => v.id === wanted);
+    return variant ? { ...glyph, variant } : glyph;
   }
 
   #math(source: string, key: string, display: boolean, rowPitch: number | null): MathBox {
@@ -95,7 +129,7 @@ export class Shaper {
   }
 
   /** Every word has its own random stream, so an edit does not change the jitter of other words. */
-  #word(bidi: BidiText, start: number, end: number, key: string, formulas: readonly string[], maxWidth: number): ShapedWord {
+  #word(bidi: BidiText, start: number, end: number, id: string, key: string, formulas: readonly string[], maxWidth: number): ShapedWord {
     const { seed, variation, glyphSize } = this.#options;
     const rng = createRng(seed, `jitter/${key}`);
     const hand = this.hand(rng);
@@ -108,15 +142,19 @@ export class Shaper {
       index += raw.length;
       if (/\p{Cf}/u.test(raw)) continue; // direction marks
       if (raw === MATH_CHAR) {
-        const box = shrinkToFit(this.#math(formulas[formula] ?? "", `${key}/${formula}`, false, null), maxWidth);
-        formula++;
-        pieces.push({ ...at, kind: "math", box, advance: box.width });
+        const source = formulas[formula] ?? "";
+        const mathKey = `${key}/${formula++}`;
+        const mathId = `${id}/m${at.index - start}`;
+        const write = (shaper: Shaper): MathBox => shrinkToFit(shaper.#math(source, mathKey, false, null), maxWidth);
+        const box = this.#formula(mathId, [mathId], write);
+        pieces.push({ ...at, id: mathId, kind: "math", box, advance: box.width });
       } else if (/\s/.test(raw)) {
         const advance = glyphSize * Math.max(0.3, EXPRESSION_GAP + rng.gaussian(0.06 * variation.spacing));
-        pieces.push({ ...at, kind: "space", advance });
+        pieces.push({ ...at, id, kind: "space", advance });
       } else {
-        const glyph = this.write(charCandidates(bidi, at.index, raw), rng, hand);
-        pieces.push({ ...at, kind: "glyph", glyph, advance: glyph.advance });
+        const glyphId = `${id}/c${at.index - start}`;
+        const glyph = this.#chosen(this.write(charCandidates(bidi, at.index, raw), rng, hand), glyphId);
+        pieces.push({ ...at, id: glyphId, kind: "glyph", glyph, advance: glyph.advance });
       }
     }
     return { pieces, width: totalAdvance(pieces), gap };
@@ -171,6 +209,19 @@ function charCandidates(bidi: BidiText, index: number, raw: string): string[] {
 }
 
 const count = (counts: Map<string, number>, key: string): void => void counts.set(key, (counts.get(key) ?? 0) + 1);
+
+/** Gives a rewritten piece the place of the first version, so that nothing around it moves. */
+function intoSlot(piece: ShapedPiece, slot: ShapedPiece): ShapedPiece {
+  if (piece.kind === "math" && slot.kind === "math") return { ...piece, box: intoBox(piece.box, slot.box), advance: slot.advance };
+  if (piece.kind === "glyph") return { ...piece, glyph: { ...piece.glyph, advance: slot.advance }, advance: slot.advance };
+  return slot;
+}
+
+function intoBox(box: MathBox, { width, ascent, descent }: MathBox): MathBox {
+  const { parts, width: needed } = shrinkToFit(box, width);
+  const shift = (width - needed) / 2;
+  return { width, ascent, descent, parts: parts.map((part) => ({ ...part, x: part.x + shift })) };
+}
 
 /** Cuts a word at its inner spaces if it has any, and between characters otherwise. */
 function splitWide(word: ShapedWord, maxWidth: number): ShapedWord[] {

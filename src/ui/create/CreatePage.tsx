@@ -1,9 +1,10 @@
-import type { StudioDocument } from "../../core/document/document";
+import { withQuestion, type StudioDocument } from "../../core/document/document";
+import { withText } from "../../core/document/rebase";
 import { applyStyle } from "../../core/style/pageStyle";
 import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
 import { ScenePreview } from "../document/ScenePreview";
-import type { UpdateDocument } from "../document/useDocument";
+import type { UpdateDocument } from "../document/useLibrary";
 import { useScene } from "../document/useScene";
 import { AnswerEditor } from "./AnswerEditor";
 import { QuestionPanel } from "./QuestionPanel";
@@ -21,9 +22,9 @@ export function CreatePage({ document, onUpdate }: Props) {
       <div className="create-form">
         <QuestionPanel
           question={document.question}
-          onChange={(change) => onUpdate((d) => ({ ...d, question: change(d.question) }))}
+          onChange={(change) => onUpdate((d) => withQuestion(d, change(d.question)))}
         />
-        <AnswerEditor text={document.text} onChange={(text) => onUpdate((d) => ({ ...d, text }))} />
+        <AnswerEditor text={document.text} onChange={(text) => onUpdate((d) => withText(d, text))} />
         {scene && profile && <MissingGlyphs warnings={scene.warnings} profileName={profile.name} />}
         <StylePanel onApply={(style) => onUpdate((d) => ({ ...d, page: applyStyle(d.page, style) }))} />
         <section className="panel create-section">

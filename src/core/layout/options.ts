@@ -1,4 +1,5 @@
 import { A4, type Rgb } from "../types";
+import type { Edits, LabelMark } from "./edits";
 import type { ImageAsset } from "./scene";
 
 /** How much each property varies: 0 = not at all, 1 = natural, 2 = double. */
@@ -11,14 +12,25 @@ export interface Variation {
   ink: number;
 }
 
+/** Picture at the top of the first page. */
+export interface QuestionOptions {
+  image: ImageAsset;
+  /** Share of the writing width, 0..1. */
+  width: number;
+  /**
+   * The answer follows the picture wherever it is moved, and starts on the same page.
+   * Otherwise the picture moves freely and the text stays where it is.
+   */
+  keepWithAnswer?: boolean;
+}
+
 export interface LayoutOptions {
   page: { width: number; height: number };
   margins: { top: number; right: number; bottom: number; left: number };
   background: "blank" | "ruled" | "grid" | "image";
   /** Paper for the "image" background; without it the page is blank. */
   backgroundImage: ImageAsset | null;
-  /** Picture at the top of the first page; `width` is its share of the writing width, 0..1. */
-  question: { image: ImageAsset; width: number } | null;
+  question: QuestionOptions | null;
   /** Distance between baselines, in points. */
   linePitch: number;
   /** Extra space between paragraphs, in lines. Whole lines on ruled and grid paper, to stay on the rules. */
@@ -34,6 +46,10 @@ export interface LayoutOptions {
   ink: Rgb;
   seed: number;
   variation: Variation;
+  /** Hand-drawn marks around all section labels. */
+  labelMark: LabelMark;
+  pageNumbers: boolean;
+  edits: Edits;
 }
 
 /** Whether the paper has printed rules, which the writing then stands on. */
@@ -67,4 +83,7 @@ export const DEFAULT_OPTIONS: LayoutOptions = {
   ink: BLUE_INK,
   seed: 1,
   variation: uniformVariation(1),
+  labelMark: "none",
+  pageNumbers: false,
+  edits: {},
 };

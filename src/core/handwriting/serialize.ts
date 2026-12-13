@@ -1,4 +1,5 @@
 import type { SamplePoint } from "../types";
+import { array, date, number, object, string } from "../validate";
 import { buildVariant } from "./normalize";
 import { PROFILE_VERSION, type GlyphVariant, type HandwritingProfile, type Stroke, type VariantSource } from "./types";
 
@@ -21,13 +22,16 @@ export function importProfile(json: string): ImportResult {
   }
 }
 
-type Fields = Record<string, unknown>;
-
 function parseFile(data: unknown): HandwritingProfile {
   const file = object(data, "file");
   if (file.format !== FORMAT) throw new Error("not a MyHand profile file");
   if (file.version !== PROFILE_VERSION) throw new Error(`unsupported profile version: ${String(file.version)}`);
-  const profile = object(file.profile, "profile");
+  return parseProfile(file.profile);
+}
+
+/** Checks a profile from a file. Throws an error that says what is wrong. */
+export function parseProfile(data: unknown): HandwritingProfile {
+  const profile = object(data, "profile");
   const glyphs: HandwritingProfile["glyphs"] = {};
   for (const [char, variants] of Object.entries(object(profile.glyphs, "glyphs"))) {
     if ([...char].length !== 1) throw new Error(`glyphs: "${char}" is not a single character`);
@@ -74,33 +78,4 @@ function parsePoint(data: unknown, path: string): SamplePoint {
   const [x, y, p, t] = values.map((v) => number(v, path)) as [number, number, number, number];
   if (p < 0 || p > 1) throw new Error(`${path}: pressure must be between 0 and 1`);
   return [x, y, p, t];
-}
-
-function object(value: unknown, path: string): Fields {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${path}: expected an object`);
-  return value as Fields;
-}
-
-function array(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new Error(`${path}: expected a list`);
-  return value;
-}
-
-function string(value: unknown, path: string): string {
-  if (typeof value !== "string" || value === "") throw new Error(`${path}: expected text`);
-  return value;
-}
-
-/** The bound rejects values that would break rendering; real glyphs stay under 10. */
-function number(value: unknown, path: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value) || Math.abs(value) > 1e6) {
-    throw new Error(`${path}: expected a number`);
-  }
-  return value;
-}
-
-function date(value: unknown, path: string): string {
-  const text = string(value, path);
-  if (Number.isNaN(Date.parse(text))) throw new Error(`${path}: expected a date`);
-  return text;
 }

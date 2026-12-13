@@ -1,4 +1,5 @@
 import type { PageSettings } from "../../core/document/document";
+import type { LabelMark } from "../../core/layout/edits";
 import { BLACK_INK, BLUE_INK } from "../../core/layout/options";
 import type { Rgb } from "../../core/types";
 import { readImageAsset } from "../../infra/imageAssets";
@@ -13,6 +14,12 @@ const BACKGROUNDS: readonly (readonly [PageSettings["background"], string])[] = 
   ["grid", "משבצות"],
   ["blank", "חלק"],
   ["image", "תמונה משלי"],
+];
+
+export const LABEL_MARKS: readonly (readonly [LabelMark, string])[] = [
+  ["none", "ללא"],
+  ["circle", "עיגול"],
+  ["underline", "קו תחתון"],
 ];
 
 const INKS: readonly (readonly [string, Rgb])[] = [
@@ -107,6 +114,16 @@ export function PageSettingsPanel({ page, onChange }: Props) {
         >
           <option value="center">במרכז</option>
           <option value="left">בצד שמאל</option>
+        </select>
+      </label>
+      <label className="field">
+        סימון סעיפים
+        <select value={page.labelMark} onChange={(e) => onChange({ labelMark: e.target.value as LabelMark })}>
+          {LABEL_MARKS.map(([id, label]) => (
+            <option key={id} value={id}>
+              {label}
+            </option>
+          ))}
         </select>
       </label>
       <Slider label="הזחת סעיף" min={0} max={80} step={1} value={page.sectionIndent} format={points} onChange={(sectionIndent) => onChange({ sectionIndent })} />
