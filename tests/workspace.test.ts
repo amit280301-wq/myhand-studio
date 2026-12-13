@@ -97,6 +97,7 @@ describe("workspace backup", () => {
     ["workspace.documents.0.document.edits", { constructor: {} }, "unknown item"],
     ["workspace.documents.0.document.edits.b1.dx", "5", "expected a number"],
     ["workspace.pageStyles.0.background", "pink", "unknown value"],
+    ["workspace.pageStyles.0.glyphSize", 0, "glyphSize: must be between"],
     ["workspace.profiles.0.name", "", "profiles[0]: name"],
   ])("is refused when %s is wrong", (path, value, message) => {
     const result = importWorkspace(broken(path, value));

@@ -13,7 +13,9 @@ const CURVE_STEPS = 6;
 /**
  * Pen strokes stored as lines in a PDF page: Ink annotations and stroked paths.
  * Returned in the pixel coordinates of the given viewport transform.
- * Filled shapes and images are not handled here; the raster path covers them.
+ * Filled shapes and images are not handled here; the raster path covers them. That includes
+ * Notability and other iOS (Quartz) exports: they store Apple Pencil ink as filled outlines,
+ * never as strokes, so such a page gives no strokes and is read from its picture.
  */
 export async function readPdfStrokes(page: PDFPageProxy, viewportTransform: Matrix): Promise<Stroke[]> {
   const ink = await readInkAnnotations(page, viewportTransform);

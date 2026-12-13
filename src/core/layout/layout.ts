@@ -91,16 +91,24 @@ export function layoutDocument(
     });
   }
   for (const written of writer.pages) written.items = addMarks(applyMoves(written.items, options.edits), options);
-  for (const [char, missing] of numbers.missing) shaper.missing.set(char, (shaper.missing.get(char) ?? 0) + missing);
-
   const warnings = (kind: LayoutWarning["kind"], counts: ReadonlyMap<string, number>): LayoutWarning[] =>
     [...counts].map(([char, count]) => ({ kind, char, count }));
   return {
     ink: options.ink,
     images: sceneImages(options),
     pages: writer.pages,
-    warnings: [...warnings("missing-glyph", shaper.missing), ...warnings("unknown-command", shaper.unknownCommands)],
+    warnings: [
+      ...warnings("missing-glyph", sumCounts(shaper.missing, numbers.missing)),
+      ...warnings("fallback-glyph", sumCounts(shaper.fallbacks, numbers.fallbacks)),
+      ...warnings("unknown-command", shaper.unknownCommands),
+    ],
   };
+}
+
+function sumCounts(a: ReadonlyMap<string, number>, b: ReadonlyMap<string, number>): Map<string, number> {
+  const sum = new Map(a);
+  for (const [char, count] of b) sum.set(char, (sum.get(char) ?? 0) + count);
+  return sum;
 }
 
 function sceneImages({ background, backgroundImage, question }: LayoutOptions): Scene["images"] {

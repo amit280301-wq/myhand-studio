@@ -19,6 +19,11 @@ export function createDemoProfile(id: string, now: string, seed = DEMO_SEED): Ha
   return completeDemoProfile({ ...profile, isDemo: true }, seed);
 }
 
+let shared: HandwritingProfile["glyphs"] | undefined;
+
+/** The starter glyphs, made once. They stand in for characters a real profile does not have yet. */
+export const demoGlyphs = (): HandwritingProfile["glyphs"] => (shared ??= createDemoProfile("fallback", "").glyphs);
+
 /** Adds the characters a starter profile saved by an older version does not have yet. */
 export function completeDemoProfile(profile: HandwritingProfile, seed = DEMO_SEED): HandwritingProfile {
   const missing = profile.isDemo ? Object.keys(SHAPES).filter((char) => !profile.glyphs[char]) : [];

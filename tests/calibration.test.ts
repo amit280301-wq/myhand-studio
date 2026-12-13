@@ -8,6 +8,7 @@ import { createCalibrationPdf } from "../src/core/handwriting/calibration/pdf";
 import { ALL_CHARS, CHAR_GROUPS } from "../src/core/handwriting/charset";
 import type { RgbaImage } from "../src/core/handwriting/extract/bitmap";
 import { extractSheet, type ExtractedGlyph } from "../src/core/handwriting/extract/extractSheet";
+import { correctSheetBaseline } from "../src/core/handwriting/extract/sheetBaseline";
 import { joinSegments } from "../src/core/handwriting/extract/vector";
 import { TARGET_VARIANTS, type GlyphVariant } from "../src/core/handwriting/types";
 import { applyHomography, homographyFrom } from "../src/core/geometry/homography";
@@ -29,10 +30,12 @@ function shapeError(a: GlyphVariant, b: GlyphVariant): number {
   return Math.max(oneWay(a, b), oneWay(b, a));
 }
 
+/** Compares with the demo glyphs that were written, after the same correction for the writer's size and baseline. */
 function expectDemoShapes(glyphs: readonly ExtractedGlyph[], tolerance: number): void {
-  for (const { char, attempt, variant } of glyphs) {
-    expect(shapeError(variant, demo.glyphs[char]![attempt]!), `${char} #${attempt}`).toBeLessThan(tolerance);
-  }
+  const written = correctSheetBaseline(glyphs.map(({ char, attempt }) => ({ char, variant: demo.glyphs[char]![attempt]! })));
+  glyphs.forEach(({ char, attempt, variant }, i) => {
+    expect(shapeError(variant, written[i]!.variant), `${char} #${attempt}`).toBeLessThan(tolerance);
+  });
 }
 
 describe("sheet layout", () => {
@@ -164,6 +167,13 @@ describe("extraction from PDF ink", () => {
     expect(found).toHaveLength(strokes.length);
     if (!result.ok) throw new Error(result.reason);
     expectDemoShapes(result.glyphs, 0.03);
+  });
+
+  it("finds no strokes in ink saved as filled outlines, and reads the picture instead", async () => {
+    const { found, result } = await read(await filledSheetPdf("digits"));
+    expect(found).toEqual([]);
+    expect(result.ok && result.glyphs).toHaveLength(10 * TARGET_VARIANTS);
+    if (result.ok) expectDemoShapes(result.glyphs, 0.2);
   });
 
   it("joins touching segments and turns width into pressure", () => {

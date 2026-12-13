@@ -7,6 +7,7 @@ import type { GlyphVariant, Stroke } from "../types";
 import { toGray, type RgbaImage } from "./bitmap";
 import { strokesFromRaster } from "./raster";
 import { fullPageMapping, registerSheet } from "./register";
+import { correctSheetBaseline } from "./sheetBaseline";
 import { assignStrokes } from "./vector";
 
 export interface SheetInput {
@@ -53,7 +54,7 @@ export function extractSheet({ image, strokes = [], assumePage, idPrefix }: Shee
     );
     return [{ char: cell.char, attempt: cell.attempt, variant, touchesEdge }];
   });
-  return { ok: true, page, glyphs };
+  return { ok: true, page, glyphs: correctSheetBaseline(glyphs) };
 }
 
 const mapStrokes = (strokes: readonly Stroke[], map: Homography): Stroke[] =>

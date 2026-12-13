@@ -6,7 +6,7 @@ import { createDemoProfile } from "../src/core/handwriting/demo/demoProfile";
 import { layoutDocument } from "../src/core/layout/layout";
 import { DEFAULT_OPTIONS, type LayoutOptions } from "../src/core/layout/options";
 import { measurePage, type PageMeasurement } from "../src/core/style/measure";
-import { applyStyle, type PageStyle } from "../src/core/style/pageStyle";
+import { BUILT_IN_STYLES, applyStyle, type PageStyle } from "../src/core/style/pageStyle";
 import { deleteStyle, loadStyles, saveStyle } from "../src/infra/styleStore";
 import { renderPdf } from "./helpers/sheets";
 
@@ -60,6 +60,12 @@ describe("page styles", () => {
     const page = { ...DEFAULT_PAGE, glyphSize: 12 };
     const { margins, background, linePitch, sectionIndent } = style;
     expect(applyStyle(page, style)).toEqual({ ...page, margins, background, linePitch, sectionIndent });
+  });
+
+  it("set the writing size and pen only when they have them", () => {
+    const measured = BUILT_IN_STYLES.find(({ id }) => id === "built-in/measured-grid")!;
+    expect(applyStyle(DEFAULT_PAGE, measured)).toMatchObject({ glyphSize: 14.4, penWidth: 1.4, linePitch: 27.6 });
+    expect(applyStyle({ ...DEFAULT_PAGE, penWidth: 2 }, { ...style, glyphSize: 11 })).toMatchObject({ glyphSize: 11, penWidth: 2 });
   });
 
   it("are stored", async () => {

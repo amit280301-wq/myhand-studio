@@ -292,7 +292,7 @@ describe("the sample document", () => {
   });
 
   it("exports every glyph and drawn stroke to the PDF as an outline", async () => {
-    expect(glyphs(scene).filter((g) => g.variantId === DRAWN).length).toBeGreaterThan(5);
+    expect(scene.pages.flatMap((_, i) => glyphs(scene, i)).filter((g) => g.variantId === DRAWN).length).toBeGreaterThan(5);
     const task = getDocument({ data: await createScenePdf(scene), verbosity: 0 });
     const doc = await task.promise;
     expect(doc.numPages).toBe(scene.pages.length);

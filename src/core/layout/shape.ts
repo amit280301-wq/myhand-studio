@@ -1,4 +1,5 @@
 import { canonicalChar } from "../handwriting/charset";
+import { demoGlyphs } from "../handwriting/demo/demoProfile";
 import { VariantSelector } from "../handwriting/selector";
 import type { GlyphVariant, HandwritingProfile } from "../handwriting/types";
 import { shrinkToFit, type MathBox } from "../math/box";
@@ -13,7 +14,7 @@ import type { LayoutOptions } from "./options";
 /** A character with its variant and jitter chosen, but not its position. */
 export interface WrittenGlyph {
   char: string;
-  /** Null when the profile cannot write this character. */
+  /** Null when neither the profile nor the starter handwriting can write this character. */
   variant: GlyphVariant | null;
   /** Points per glyph unit. */
   scale: number;
@@ -60,6 +61,8 @@ const EXPRESSION_GAP = 0.5;
 /** Turns text into glyphs. Keeps the variant history, so use one Shaper per document. */
 export class Shaper {
   readonly missing = new Map<string, number>();
+  /** Characters written with the starter handwriting because the profile lacks them. */
+  readonly fallbacks = new Map<string, number>();
   readonly unknownCommands = new Map<string, number>();
   readonly #selector: VariantSelector;
   readonly #profile: HandwritingProfile;
@@ -171,7 +174,7 @@ export class Shaper {
     };
   }
 
-  /** Writes the first of `candidates` that the profile has. `size` is relative to the normal text. */
+  /** Writes the first of `candidates` that the profile has, or else the starter handwriting. `size` is relative to the normal text. */
   write(candidates: readonly string[], rng: Rng, hand: Hand, size = 1): WrittenGlyph {
     const { variation, glyphSize, penWidth } = this.#options;
     const { char, variant } = this.#choose(candidates);
@@ -192,13 +195,24 @@ export class Shaper {
 
   #choose(candidates: readonly string[]): { char: string; variant: GlyphVariant | null } {
     const chars = candidates.map(canonicalChar);
-    for (const char of chars) {
-      const variants = this.#profile.glyphs[char];
-      if (variants?.length) return { char, variant: variants[this.#selector.next(char, variants.length)]! };
+    const own = this.#pick(chars, this.#profile.glyphs);
+    if (own) return own;
+    const fallback = this.#profile.isDemo ? null : this.#pick(chars, demoGlyphs());
+    if (fallback) {
+      count(this.fallbacks, fallback.char);
+      return fallback;
     }
     const char = chars[0]!;
     count(this.missing, char);
     return { char, variant: null };
+  }
+
+  #pick(chars: readonly string[], glyphs: HandwritingProfile["glyphs"]): { char: string; variant: GlyphVariant } | null {
+    for (const char of chars) {
+      const variants = glyphs[char];
+      if (variants?.length) return { char, variant: variants[this.#selector.next(char, variants.length)]! };
+    }
+    return null;
   }
 }
 

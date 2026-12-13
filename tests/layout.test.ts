@@ -143,4 +143,27 @@ describe("missing glyphs", () => {
     ]);
     expect(items(scene).filter((i) => i.kind === "placeholder")).toHaveLength(3);
   });
+
+  it("borrows characters that a real profile lacks from the starter handwriting", () => {
+    const own = { ...profile, isDemo: false, glyphs: { א: profile.glyphs["א"]!, "1": profile.glyphs["1"]! } };
+    const text = "אב = ב ж $\\pi$";
+    const scene = layoutDocument(text, own);
+    expect(scene.warnings).toEqual([
+      { kind: "missing-glyph", char: "ж", count: 1 },
+      { kind: "fallback-glyph", char: "ב", count: 2 },
+      { kind: "fallback-glyph", char: "=", count: 1 },
+      { kind: "fallback-glyph", char: "π", count: 1 },
+    ]);
+    // Borrowed or not, the choice of variants and the jitter are the same.
+    expect(scene.pages).toEqual(layoutDocument(text, profile).pages);
+  });
+
+  it("counts borrowed page numbers, and does not borrow for the starter profile itself", () => {
+    const { א } = profile.glyphs;
+    const bare = { ...profile, glyphs: { א: א! } };
+    expect(layoutDocument("א 1", { ...bare, isDemo: false }, { pageNumbers: true }).warnings).toEqual([
+      { kind: "fallback-glyph", char: "1", count: 2 },
+    ]);
+    expect(layoutDocument("א 1", bare).warnings).toEqual([{ kind: "missing-glyph", char: "1", count: 1 }]);
+  });
 });

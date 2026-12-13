@@ -88,6 +88,8 @@ function parseStyle(data: unknown, path: string): PageStyle {
     background: oneOf(style.background, BACKGROUNDS, `${path}.background`),
     ...parseSpacing(style, path),
     ...(style.ink === undefined ? {} : { ink: parseInk(style.ink, `${path}.ink`) }),
+    ...(style.glyphSize === undefined ? {} : { glyphSize: parseGlyphSize(style, path) }),
+    ...(style.penWidth === undefined ? {} : { penWidth: parsePenWidth(style, path) }),
   };
 }
 
@@ -103,6 +105,9 @@ function parseSpacing(data: Fields, path: string): Pick<PageSettings, "margins" 
     sectionIndent: between(data.sectionIndent, 0, 600, `${path}.sectionIndent`),
   };
 }
+
+const parseGlyphSize = (data: Fields, path: string): number => between(data.glyphSize, 1, 60, `${path}.glyphSize`);
+const parsePenWidth = (data: Fields, path: string): number => between(data.penWidth, 0.05, 20, `${path}.penWidth`);
 
 function parseInk(data: unknown, path: string): Rgb {
   const parts = array(data, path).map((part) => between(part, 0, 1, path));
@@ -142,10 +147,10 @@ function parsePage(data: unknown, path: string): PageSettings {
     ...parseSpacing(page, path),
     background: oneOf(page.background, [...BACKGROUNDS, "image"] as const, `${path}.background`),
     backgroundImage: page.backgroundImage === null ? null : parseImage(page.backgroundImage, `${path}.backgroundImage`),
-    glyphSize: between(page.glyphSize, 1, 60, `${path}.glyphSize`),
+    glyphSize: parseGlyphSize(page, path),
     paragraphSpacing: between(page.paragraphSpacing, 0, 20, `${path}.paragraphSpacing`),
     mathAlign: oneOf(page.mathAlign, ["center", "left"] as const, `${path}.mathAlign`),
-    penWidth: between(page.penWidth, 0.05, 20, `${path}.penWidth`),
+    penWidth: parsePenWidth(page, path),
     ink: parseInk(page.ink, `${path}.ink`),
     labelMark: oneOf(page.labelMark, LABEL_MARKS, `${path}.labelMark`),
     pageNumbers: boolean(page.pageNumbers, `${path}.pageNumbers`),

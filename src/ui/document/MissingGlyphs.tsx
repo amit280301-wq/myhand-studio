@@ -17,9 +17,16 @@ export function MissingGlyphs({ warnings, profileName }: { warnings: readonly La
       </p>
     );
   };
+  const borrowed = warnings.filter(({ kind }) => kind === "fallback-glyph").length;
   return (
     <div className="notice notice-warning" role="status">
       {list("missing-glyph", `תווים שחסרים בכתב "${profileName}"`)}
+      {list(
+        "fallback-glyph",
+        borrowed === 1
+          ? "תו אחד נכתב בכתב הדוגמה כי עדיין אין אותו בפרופיל שלך"
+          : `${borrowed} תווים נכתבו בכתב הדוגמה כי עדיין אין אותם בפרופיל שלך`,
+      )}
       {list("unknown-command", "פקודות LaTeX לא מוכרות")}
     </div>
   );

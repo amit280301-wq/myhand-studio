@@ -100,8 +100,11 @@ export const paintOrder = (items: readonly SceneItem[]): SceneItem[] =>
   [...items].sort((a, b) => PAINT_ORDER[a.kind] - PAINT_ORDER[b.kind]);
 
 export interface LayoutWarning {
-  /** "unknown-command": LaTeX that was written out as its name. */
-  kind: "missing-glyph" | "unknown-command";
+  /**
+   * "fallback-glyph": not in the profile, so written with the starter handwriting.
+   * "unknown-command": LaTeX that was written out as its name.
+   */
+  kind: "missing-glyph" | "fallback-glyph" | "unknown-command";
   /** The character, or the command with its backslash. */
   char: string;
   count: number;

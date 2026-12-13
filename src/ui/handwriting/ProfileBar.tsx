@@ -84,7 +84,7 @@ export function ProfileBar({ data, report }: { data: Profiles; report: CoverageR
             ? "זה לא הכתב שלך. כל תו שתוסיפו יחליף את הדוגמה שלו."
             : `${counts.complete} מתוך ${total} תווים מוכנים`}
         </span>
-        {counts.missing > 0 && <span className="warning-text">{counts.missing} תווים חסרים ולא ייכתבו במסמך</span>}
+        {counts.missing > 0 && <span className="warning-text">{counts.missing} תווים חסרים בפרופיל וייכתבו בכתב הדוגמה</span>}
       </div>
     </section>
   );

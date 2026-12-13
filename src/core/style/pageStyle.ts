@@ -7,7 +7,7 @@ export type StyleValues = Pick<PageSettings, "margins" | "linePitch" | "sectionI
   background: "blank" | "ruled" | "grid";
   /** Set by built-in styles only; without it the ink stays as it is. */
   ink?: Rgb;
-};
+} & Partial<Pick<PageSettings, "glyphSize" | "penWidth">>; // Optional like the ink: without them the writing keeps its size.
 
 /** A named preset, saved once the user has confirmed its values. */
 export interface PageStyle extends StyleValues {
@@ -17,8 +17,9 @@ export interface PageStyle extends StyleValues {
 }
 
 /** Takes over the style's values and keeps everything else, such as the ink. */
-export function applyStyle(page: PageSettings, { margins, linePitch, sectionIndent, background, ink = page.ink }: StyleValues): PageSettings {
-  return { ...page, margins: { ...margins }, linePitch, sectionIndent, background, ink };
+export function applyStyle(page: PageSettings, style: StyleValues): PageSettings {
+  const { margins, linePitch, sectionIndent, background, ink = page.ink, glyphSize = page.glyphSize, penWidth = page.penWidth } = style;
+  return { ...page, margins: { ...margins }, linePitch, sectionIndent, background, ink, glyphSize, penWidth };
 }
 
 /** Always available, and not stored. */
@@ -43,5 +44,7 @@ export const BUILT_IN_STYLES: readonly PageStyle[] = [
     sectionIndent: 26,
     background: "grid",
     ink: BLACK_INK,
+    glyphSize: 14.4,
+    penWidth: 1.4,
   },
 ];
