@@ -1,39 +1,34 @@
-# MyHand
+# MyHand Studio
 
-A personal tool that turns typed text (Hebrew first) into an A4 PDF in my own handwriting, editable in Notability.
+A local, single-user web app that turns typed Hebrew, English and math into A4 PDFs in my own handwriting. See [SPEC.md](SPEC.md) for the plan.
 
-**Status: Phase 0.** There is no app yet, only test PDFs that show how Notability treats PDF Ink annotations.
+**Status: Phase 1.** The "הכתב שלי" tab works; "יצירת מסמך" and "סטודיו" are placeholders.
 
 ## Commands
-Needs Node 24 (the version used so far).
+Needs Node 24.
 
 ```
 npm install
-npm run spike          # write the test PDFs to spike/out/
-npm run spike:render   # draw them to PNG with pdf.js
+npm run dev         # start the app
+npm run build       # type-check and build to dist/
+npm run preview     # serve the build
 npm test
 npm run typecheck
 ```
 
-Then follow [spike/CHECKLIST.md](spike/CHECKLIST.md) on the iPad.
+## Adding handwriting
+- **Draw:** choose a character and write it 5 times with a pen, finger or mouse.
+- **Calibration sheet:** download the PDF, fill it in on the iPad or on paper, upload the PDF, scan or photo, then review what was read.
 
-## Test PDFs
-Each ink file differs from A in one respect.
-
-| File | What differs |
-|---|---|
-| A_ink_with_AP | Baseline: one annotation per pen stroke, with an appearance stream |
-| B_ink_no_AP | No appearance stream |
-| C_ink_per_word | One annotation per word |
-| D_ink_per_glyph | One annotation per letter |
-| E_flat_vector | No annotations; filled outlines in the page content |
-| F_background_plus_ink | Ruled paper behind the ink |
-| G_ink_outline_AP | Appearance shows pressure as varying width |
-| H_ink_diagnostic | Appearance is blue, ink colour is red |
+Profiles are stored in this browser only (IndexedDB). Use "ייצוא JSON" for backups.
 
 ## Layout
 - `src/core`: pure TypeScript, no React, DOM or storage.
-- `spike`: the Phase 0 experiment.
+  - `handwriting`: profiles, variants, calibration sheets, extraction, demo handwriting.
+  - `geometry`, `random`, `pdf`: shared helpers.
+- `src/infra`: IndexedDB and reading PDF/image files.
+- `src/ui`: React.
 - `tests`: Vitest.
+- `archive/phase0-notability-spike`: the dropped Notability ink experiment (`npm run spike`).
 
-Page coordinates are PDF points with the origin at the top left and y pointing down. Only `src/core/pdf` converts to PDF's bottom-left origin.
+Glyph units: 1 is the x-height, the baseline is y = 0, y points down. Page coordinates are PDF points from the top left; only PDF-writing code converts to PDF's bottom-left origin.

@@ -9,11 +9,11 @@ import {
   type PDFPage,
 } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { strokeOutline } from "../src/core/geometry/outline";
-import { groupStrokes } from "../src/core/pdf/ink";
-import { A4 } from "../src/core/types";
-import { SPIKE_FILES, buildSpikeFile } from "../spike/files";
-import { shalomPage } from "../spike/shalom";
+import { strokeOutline } from "../../src/core/geometry/outline";
+import { groupStrokes } from "./ink";
+import { A4 } from "../../src/core/types";
+import { SPIKE_FILES, buildSpikeFile } from "./files";
+import { shalomPage } from "./shalom";
 
 async function open(name: string): Promise<PDFPage> {
   const doc = await PDFDocument.load(await buildSpikeFile(name));

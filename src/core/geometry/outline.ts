@@ -15,23 +15,34 @@ const THINNING = 0.5;
 /** Widest a stroke can get, relative to its nominal width (reached at pressure 1). */
 export const MAX_WIDTH_FACTOR = 1 + THINNING;
 
+/** Pressure that makes a stroke `ratio` times its nominal width. */
+export const pressureForWidthRatio = (ratio: number): number =>
+  Math.min(1, Math.max(0, 0.5 + (ratio - 1) / (2 * THINNING)));
+
+/**
+ * perfect-freehand has absolute pixel thresholds, so outlines are computed at this
+ * pen width and scaled back. That makes the shape the same at every size.
+ */
+const REFERENCE_WIDTH = 16;
+
 /**
  * Turns a pen stroke into the filled shape it leaves on paper.
  * The SVG preview and the flat PDF must both use this, so that they match.
  * O(n) time and space in the number of points.
  */
 export function strokeOutline(points: readonly Point[], width: number): CubicPath {
+  const scale = REFERENCE_WIDTH / width;
   const polygon = getStroke(
-    points.map(([x, y, p]) => [x, y, p]),
+    points.map(([x, y, p]) => [x * scale, y * scale, p]),
     {
-      size: width,
+      size: REFERENCE_WIDTH,
       thinning: THINNING,
       smoothing: 0.5,
       streamline: 0,
       simulatePressure: false,
       last: true,
     },
-  ).map(([x, y]): XY => [x!, y!]);
+  ).map(([x, y]): XY => [x! / scale, y! / scale]);
   if (polygon.length < 3) throw new Error("strokeOutline: stroke has no area");
 
   // Smooth the polygon: run through the edge midpoints, using each corner as the

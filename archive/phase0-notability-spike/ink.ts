@@ -13,10 +13,10 @@ import {
   type PDFOperator,
   type PDFPage,
 } from "pdf-lib";
-import { boundingBox } from "../geometry/bbox";
-import { MAX_WIDTH_FACTOR } from "../geometry/outline";
-import type { Rgb, SceneStroke } from "../types";
-import { outlineOperators, round } from "./flat";
+import { boundingBox } from "../../src/core/geometry/bbox";
+import { MAX_WIDTH_FACTOR } from "../../src/core/geometry/outline";
+import type { Rgb, SceneStroke } from "../../src/core/types";
+import { outlineOperators, round } from "../../src/core/pdf/flat";
 
 /** How many strokes share one annotation, i.e. what an editor treats as one object. */
 export type Granularity = "stroke" | "glyph" | "word";

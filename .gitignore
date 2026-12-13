@@ -1,6 +1,8 @@
 node_modules/
 dist/
-spike/out/
+archive/phase0-notability-spike/out/
 *.local
 samples/real-assignments/
 qa-screenshots/
+.claude-prompts-*.txt
+claude-logs/

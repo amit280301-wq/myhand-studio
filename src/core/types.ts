@@ -14,22 +14,6 @@ export interface Box {
   maxY: number;
 }
 
-/** One variant of one character. Baseline is y = 0, y grows downwards. */
-export interface Glyph {
-  strokes: SamplePoint[][];
-  box: Box;
-  /** Vertical correction applied on top of the captured baseline. */
-  baselineOffset: number;
-  leftBearing: number;
-  rightBearing: number;
-}
-
-/** Everything learned about one person's handwriting. */
-export interface Profile {
-  version: 1;
-  glyphs: Record<string, Glyph[]>;
-}
-
 /**
  * A positioned pen stroke in page space: PDF points, origin TOP-left, y down.
  * Only the PDF writers convert to PDF's bottom-left origin.

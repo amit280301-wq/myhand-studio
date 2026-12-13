@@ -1,22 +1,33 @@
 {
-  "name": "myhand",
+  "name": "myhand-studio",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "spike": "tsx spike/generate.ts",
-    "spike:render": "tsx spike/render.ts",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "spike": "tsx archive/phase0-notability-spike/generate.ts",
+    "spike:render": "tsx archive/phase0-notability-spike/render.ts"
   },
   "dependencies": {
+    "bidi-js": "1.1.0",
+    "idb": "8.0.4",
     "pdf-lib": "1.17.1",
-    "perfect-freehand": "1.2.3"
+    "pdfjs-dist": "6.5.438",
+    "perfect-freehand": "1.2.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@napi-rs/canvas": "1.2.1",
     "@types/node": "26.6.12",
-    "pdfjs-dist": "6.5.438",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "fake-indexeddb": "6.2.9",
     "tsx": "4.23.16",
     "typescript": "7.0.2",
     "vite": "8.4.2",

@@ -1,8 +1,8 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
-import { drawRuledBackground } from "../src/core/pdf/background";
-import { drawFlatStrokes } from "../src/core/pdf/flat";
-import { addInkAnnotations, type InkOptions } from "../src/core/pdf/ink";
-import type { Rgb, ScenePage } from "../src/core/types";
+import { drawRuledBackground } from "../../src/core/pdf/background";
+import { drawFlatStrokes } from "../../src/core/pdf/flat";
+import { addInkAnnotations, type InkOptions } from "./ink";
+import type { Rgb, ScenePage } from "../../src/core/types";
 import { shalomPage } from "./shalom";
 
 const RED: Rgb = [0.85, 0, 0];

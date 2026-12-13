@@ -1,4 +1,4 @@
-import { A4, type Point, type Rgb, type ScenePage, type SceneStroke } from "../src/core/types";
+import { A4, type Point, type Rgb, type ScenePage, type SceneStroke } from "../../src/core/types";
 
 type XY = readonly [x: number, y: number];
 

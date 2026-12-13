@@ -6,7 +6,7 @@ import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 const SCALE = 1.5;
 const outDir = new URL("./out/", import.meta.url);
-const standardFontDataUrl = fileURLToPath(new URL("../node_modules/pdfjs-dist/standard_fonts/", import.meta.url)).replaceAll("\\", "/");
+const standardFontDataUrl = fileURLToPath(new URL("../../node_modules/pdfjs-dist/standard_fonts/", import.meta.url)).replaceAll("\\", "/");
 for (const file of (await readdir(outDir)).filter((f) => f.endsWith(".pdf"))) {
   const data = new Uint8Array(await readFile(new URL(file, outDir)));
   const task = getDocument({ data, standardFontDataUrl });
