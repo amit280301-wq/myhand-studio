@@ -5,8 +5,18 @@ import type { Box, Point, Rgb } from "../types";
 /** Page space is PDF points, origin top-left, y down. */
 export interface Scene {
   ink: Rgb;
+  /** Pictures used by the pages, by id, so that repeated ones are stored once. */
+  images: Readonly<Record<string, ImageAsset>>;
   pages: ScenePage[];
   warnings: LayoutWarning[];
+}
+
+/** An encoded picture and its size in pixels. */
+export interface ImageAsset {
+  mime: "image/png" | "image/jpeg";
+  data: Uint8Array<ArrayBuffer>;
+  width: number;
+  height: number;
 }
 
 export interface ScenePage {
@@ -20,7 +30,9 @@ export type PageBackground =
   | { kind: "blank" }
   /** Lines at `top`, `top + spacing`, ... */
   | { kind: "ruled"; top: number; spacing: number }
-  | { kind: "grid"; top: number; spacing: number };
+  | { kind: "grid"; top: number; spacing: number }
+  /** A picture that covers the page; what sticks out of `box` is cut off by the page. */
+  | { kind: "image"; image: string; box: Box };
 
 /** Maps (x, y) to (a*x + c*y + e, b*x + d*y + f), as in SVG and PDF. */
 export type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
@@ -53,7 +65,16 @@ export interface PlaceholderItem extends PlacedItem {
   box: Box;
 }
 
-export type SceneItem = GlyphItem | PlaceholderItem;
+/** A picture on the paper, such as the question. Its proportions match `box`. */
+export interface ImageItem {
+  kind: "image";
+  id: string;
+  /** Key in `Scene.images`. */
+  image: string;
+  box: Box;
+}
+
+export type SceneItem = GlyphItem | PlaceholderItem | ImageItem;
 
 export interface LayoutWarning {
   kind: "missing-glyph";

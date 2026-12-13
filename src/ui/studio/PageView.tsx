@@ -1,12 +1,20 @@
 import { memo, useMemo } from "react";
 import { toSvgPath } from "../../core/handwriting/render";
-import { glyphOutlines, type PageBackground, type ScenePage } from "../../core/layout/scene";
-import type { Rgb } from "../../core/types";
+import { pageRules, RULE_COLOR, RULE_WIDTH } from "../../core/layout/rules";
+import { glyphOutlines, type ImageAsset, type ScenePage } from "../../core/layout/scene";
+import type { Box, Rgb } from "../../core/types";
+import { cssColor } from "../../infra/scenePng";
+import { useAssetUrl } from "../components/useAssetUrl";
 
-const cssColor = (rgb: Rgb): string => `rgb(${rgb.map((c) => Math.round(c * 255)).join(" ")})`;
+interface Props {
+  page: ScenePage;
+  ink: Rgb;
+  images: Readonly<Record<string, ImageAsset>>;
+  label: string;
+}
 
 /** One A4 page of the scene; the viewBox is in PDF points. */
-export const PageView = memo(function PageView({ page, ink, label }: { page: ScenePage; ink: Rgb; label: string }) {
+export const PageView = memo(function PageView({ page, ink, images, label }: Props) {
   const { width, height, items, background } = page;
   const glyphs = useMemo(
     () =>
@@ -14,6 +22,7 @@ export const PageView = memo(function PageView({ page, ink, label }: { page: Sce
         if (item.kind === "glyph") {
           return <path key={item.id} d={toSvgPath(glyphOutlines(item))} opacity={+item.opacity.toFixed(3)} />;
         }
+        if (item.kind === "image") return <SceneImage key={item.id} asset={images[item.image]!} box={item.box} />;
         const { minX, minY, maxX, maxY } = item.box;
         return (
           <rect key={item.id} className="missing-glyph" x={minX} y={minY} width={maxX - minX} height={maxY - minY}>
@@ -21,23 +30,35 @@ export const PageView = memo(function PageView({ page, ink, label }: { page: Sce
           </rect>
         );
       }),
-    [items],
+    [items, images],
   );
   return (
     <svg className="a4-page" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-      <path className="page-rules" d={rulesPath(background, width, height)} />
+      {background.kind === "image" ? (
+        <SceneImage asset={images[background.image]!} box={background.box} />
+      ) : (
+        <path
+          d={pageRules(page).map(({ x1, y1, x2, y2 }) => `M${x1} ${y1}L${x2} ${y2}`).join("")}
+          stroke={cssColor(RULE_COLOR)}
+          strokeWidth={RULE_WIDTH}
+        />
+      )}
       <g fill={cssColor(ink)}>{glyphs}</g>
     </svg>
   );
 });
 
-function rulesPath(background: PageBackground, width: number, height: number): string {
-  if (background.kind === "blank") return "";
-  const { top, spacing } = background;
-  let d = "";
-  for (let y = top; y < height; y += spacing) d += `M0 ${y.toFixed(2)}H${width}`;
-  if (background.kind === "grid") {
-    for (let x = spacing / 2; x < width; x += spacing) d += `M${x.toFixed(2)} 0V${height}`;
-  }
-  return d;
+function SceneImage({ asset, box }: { asset: ImageAsset; box: Box }) {
+  const url = useAssetUrl(asset);
+  if (!url) return null;
+  return (
+    <image
+      href={url}
+      x={box.minX}
+      y={box.minY}
+      width={box.maxX - box.minX}
+      height={box.maxY - box.minY}
+      preserveAspectRatio="none"
+    />
+  );
 }

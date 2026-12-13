@@ -182,7 +182,6 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
 .studio-preview figure { margin: 0; width: 100%; max-width: 794px; }
 .studio-preview figcaption { margin-top: 6px; text-align: center; color: var(--muted); font-size: 0.88rem; }
 .a4-page { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 1px 3px #0002, 0 6px 24px #1b2a5218; }
-.page-rules { fill: none; stroke: #c3d6ea; stroke-width: 0.5; }
 .missing-glyph { fill: #fdf0d3; stroke: #c98a12; stroke-width: 0.7; stroke-dasharray: 2 1.5; }
 
 @media (max-width: 900px) {
@@ -190,3 +189,5 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
   .studio-controls { position: static; max-height: none; }
   .draw-layout, .calibration { grid-template-columns: minmax(0, 1fr); }
 }
+.export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.export .hint { margin: 0; }

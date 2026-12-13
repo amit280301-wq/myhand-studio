@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo } from "react";
 import { layoutDocument } from "../../core/layout/layout";
 import type { Variation } from "../../core/layout/options";
 import { useProfiles } from "../handwriting/useProfiles";
+import { ExportButtons } from "./ExportButtons";
 import { PageView } from "./PageView";
 import { scaledVariation, type StudioSettings } from "./settings";
 
@@ -46,6 +47,7 @@ export function StudioPage({ settings, onChange }: Props) {
   return (
     <div className="studio">
       <section className="panel studio-controls">
+        <ExportButtons scene={scene} />
         <label className="studio-text">
           <span>טקסט</span>
           <textarea dir="rtl" value={settings.text} onChange={(e) => set({ text: e.target.value })} spellCheck={false} />
@@ -96,7 +98,7 @@ export function StudioPage({ settings, onChange }: Props) {
       <section className="studio-preview" aria-label="תצוגה מקדימה">
         {scene.pages.map((page, i) => (
           <figure key={i}>
-            <PageView page={page} ink={scene.ink} label={`עמוד ${i + 1}`} />
+            <PageView page={page} ink={scene.ink} images={scene.images} label={`עמוד ${i + 1}`} />
             <figcaption>
               עמוד {i + 1} מתוך {scene.pages.length}
             </figcaption>

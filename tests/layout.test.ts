@@ -4,13 +4,14 @@ import { isolateFormulas, visualString } from "../src/core/layout/bidi";
 import { parseBlocks } from "../src/core/layout/blocks";
 import { layoutDocument } from "../src/core/layout/layout";
 import { DEFAULT_OPTIONS, uniformVariation } from "../src/core/layout/options";
-import { glyphOutlines, type GlyphItem, type Scene, type SceneItem } from "../src/core/layout/scene";
+import { glyphOutlines, type GlyphItem, type ImageItem, type Scene, type SceneItem } from "../src/core/layout/scene";
 import { wrapWords } from "../src/core/layout/wrap";
 
 const profile = createDemoProfile("demo", "2026-01-01T00:00:00.000Z");
 const { margins, page: A4_PAGE } = DEFAULT_OPTIONS;
 const RIGHT = A4_PAGE.width - margins.right;
-const items = (scene: Scene): SceneItem[] => scene.pages.flatMap((p) => p.items);
+const items = (scene: Scene): Exclude<SceneItem, ImageItem>[] =>
+  scene.pages.flatMap((p) => p.items).filter((item) => item.kind !== "image");
 const glyphs = (scene: Scene): GlyphItem[] => items(scene).filter((item) => item.kind === "glyph");
 /** Characters by position, left to right. */
 const drawn = (list: readonly GlyphItem[]): string =>

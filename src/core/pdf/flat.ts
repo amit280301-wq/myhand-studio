@@ -9,7 +9,7 @@ import {
   type PDFOperator,
   type PDFPage,
 } from "pdf-lib";
-import { strokeOutline } from "../geometry/outline";
+import { strokeOutline, type CubicPath } from "../geometry/outline";
 import type { Rgb, SceneStroke } from "../types";
 
 /** PDF numbers don't need more than 1/1000 pt; rounding keeps files small. */
@@ -21,23 +21,27 @@ export function outlineOperators(
   pageHeight: number,
   colorOverride?: Rgb,
 ): PDFOperator[] {
+  return strokes.flatMap((stroke) => [
+    setFillingRgbColor(...(colorOverride ?? stroke.color)),
+    ...pathOperators(strokeOutline(stroke.points, stroke.width), pageHeight),
+    fill(),
+  ]);
+}
+
+/** Adds a closed shape to the current path, without painting it. */
+export function pathOperators({ start, curves }: CubicPath, pageHeight: number): PDFOperator[] {
   const flip = (y: number): number => round(pageHeight - y);
-  return strokes.flatMap((stroke) => {
-    const { start, curves } = strokeOutline(stroke.points, stroke.width);
-    return [
-      setFillingRgbColor(...(colorOverride ?? stroke.color)),
-      moveTo(round(start[0]), flip(start[1])),
-      ...curves.map(({ c1, c2, end }) =>
-        appendBezierCurve(
-          round(c1[0]), flip(c1[1]),
-          round(c2[0]), flip(c2[1]),
-          round(end[0]), flip(end[1]),
-        ),
+  return [
+    moveTo(round(start[0]), flip(start[1])),
+    ...curves.map(({ c1, c2, end }) =>
+      appendBezierCurve(
+        round(c1[0]), flip(c1[1]),
+        round(c2[0]), flip(c2[1]),
+        round(end[0]), flip(end[1]),
       ),
-      closePath(),
-      fill(),
-    ];
-  });
+    ),
+    closePath(),
+  ];
 }
 
 /** Draws strokes into the page content: looks right everywhere, not editable as ink. */

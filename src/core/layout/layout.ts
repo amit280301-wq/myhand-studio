@@ -44,7 +44,7 @@ export function layoutDocument(
   });
 
   const warnings = [...shaper.missing].map(([char, count]) => ({ kind: "missing-glyph" as const, char, count }));
-  return { ink: options.ink, pages: writer.pages, warnings };
+  return { ink: options.ink, images: {}, pages: writer.pages, warnings };
 }
 
 /** Words in logical order, to be written leftwards from `right`. */
