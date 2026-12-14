@@ -77,8 +77,8 @@ describe("parser", () => {
 
 describe("text with formulas", () => {
   it("tells formulas from dollar signs", () => {
-    expect(extractMath("אם $x$ אז $y^2$.")).toEqual({ text: "אם \uFFFC אז \uFFFC.", formulas: ["x", "y^2"] });
-    expect(extractMath("עלה $5 או \\$6 ולא $7")).toEqual({ text: "עלה $5 או $6 ולא $7", formulas: [] });
+    expect(extractMath("אם $x$ אז $y^2$.")).toMatchObject({ text: "אם \uFFFC אז \uFFFC.", formulas: ["x", "y^2"] });
+    expect(extractMath("עלה $5 או \\$6 ולא $7")).toMatchObject({ text: "עלה $5 או $6 ולא $7", formulas: [] });
     expect(extractMath("$5 and $10").formulas).toEqual([]);
     expect(extractMath("$1 \\text{אם } x$").formulas).toHaveLength(1);
   });

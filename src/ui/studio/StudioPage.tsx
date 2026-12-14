@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { layoutStudioDocument, type StudioDocument } from "../../core/document/document";
+import { deleteItem } from "../../core/document/deleteItem";
 import { breakOfEmptyPage, withBlankPage, withBreakBefore, withoutBreak } from "../../core/document/pageBreaks";
 import { questionWith, updateQuestion } from "../../core/document/questions";
 import { moveItem, type Edits, type ItemEdit } from "../../core/layout/edits";
@@ -13,10 +14,12 @@ import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
 import type { UpdateDocument } from "../document/useLibrary";
 import { useScene } from "../document/useScene";
+import { EditBar } from "./EditBar";
 import { EditablePage, type Selection } from "./EditablePage";
 import { ExportButtons } from "./ExportButtons";
 import { Inspector } from "./Inspector";
 import { PageBar } from "./PageBar";
+import { useHistory } from "./useHistory";
 
 const VARIATION_LABELS: readonly (readonly [keyof Variation, string])[] = [
   ["size", "גודל"],
@@ -47,6 +50,7 @@ interface Props {
 
 export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props) {
   const { scene, profile, error } = useScene(document);
+  const history = useHistory(id, onUpdate);
   const [stored, setView] = useState<View>({ documentId: id, ...START });
   if (!profile || !scene) return <p className={error ? "notice notice-error" : "notice"}>{error ?? "טוען…"}</p>;
 
@@ -58,13 +62,21 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
   const current = Math.max(0, Math.min(view.page === "selection" ? found : view.page, scene.pages.length - 1));
   const page = scene.pages[current]!;
 
-  const set = (change: Partial<StudioDocument>): void => onUpdate((d) => ({ ...d, ...change }));
-  const edit = (change: (edits: Edits) => Edits): void => onUpdate((d) => ({ ...d, edits: change(d.edits) }));
+  const { update } = history;
+  const set = (change: Partial<StudioDocument>): void => update((d) => ({ ...d, ...change }), "settings");
+  const edit = (change: (edits: Edits) => Edits): void => update((d) => ({ ...d, edits: change(d.edits) }), `edit/${selection?.id}`);
   const move = (item: string, by: ItemEdit): void =>
-    onUpdate((d) => {
+    update((d) => {
       const edits = itemKind(item) === "image" ? settlePicture(d.edits, layoutStudioDocument(d, profile), item) : d.edits;
       return { ...d, edits: moveItem(edits, item, by) };
+    }, `move/${item}`);
+  /** Undo and redo can give the selected id to another item. */
+  const unselected = (action: (() => void) | null): (() => void) | null =>
+    action && (() => {
+      change({ page: current, selection: null });
+      action();
     });
+  const canDelete = selection !== null && deleteItem(document, selection.id) !== document;
   const { questions } = document;
   const onPage = page.items.map((item) => questionOf(item.id)).find((found) => found !== null);
   const edited =
@@ -85,7 +97,7 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
           selection={selection}
           onSelect={(next) => change({ selection: next, question: null })}
           onEdit={edit}
-          onQuestion={(question, next) => onUpdate((d) => updateQuestion(d, question, next))}
+          onQuestion={(question, next) => update((d) => updateQuestion(d, question, next), `question/${question}`)}
         />
         <div className="studio-text">
           {questions.length > 1 ? (
@@ -106,7 +118,7 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
             onChange={(e) => {
               const { value } = e.target;
               change({ selection: null, question: edited.id });
-              onUpdate((d) => updateQuestion(d, edited.id, { answer: value }));
+              update((d) => updateQuestion(d, edited.id, { answer: value }), `text/${edited.id}`);
             }}
             spellCheck={false}
           />
@@ -124,7 +136,7 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
               key={key}
               label={label}
               value={document.variation[key]}
-              onChange={(value) => onUpdate((d) => ({ ...d, variation: { ...d.variation, [key]: value } }))}
+              onChange={(value) => update((d) => ({ ...d, variation: { ...d.variation, [key]: value } }), `variation/${key}`)}
             />
           ))}
         </details>
@@ -132,7 +144,7 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
           <summary>הגדרות עמוד</summary>
           <PageSettingsPanel
             page={document.page}
-            onChange={(change) => onUpdate((d) => ({ ...d, page: { ...d.page, ...change } }))}
+            onChange={(change) => update((d) => ({ ...d, page: { ...d.page, ...change } }), "page")}
           />
         </details>
       </section>
@@ -143,14 +155,14 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
           pageNumbers={document.page.pageNumbers}
           onSelect={(index) => change({ page: index, question: null })}
           onAddBlank={() => {
-            onUpdate(withBlankPage);
+            update(withBlankPage);
             change({ page: scene.pages.length });
           }}
           onBreakBefore={
             !selection
               ? null
               : () => {
-                  onUpdate((d) => withBreakBefore(d, selection.id));
+                  update((d) => withBreakBefore(d, selection.id));
                   change({ page: "selection" });
                 }
           }
@@ -158,11 +170,16 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
             emptyBreak === null
               ? null
               : () => {
-                  onUpdate((d) => withoutBreak(d, emptyBreak));
+                  update((d) => withoutBreak(d, emptyBreak));
                   change({ page: Math.max(0, current - 1) });
                 }
           }
-          onPageNumbers={(pageNumbers) => onUpdate((d) => ({ ...d, page: { ...d.page, pageNumbers } }))}
+          onPageNumbers={(pageNumbers) => update((d) => ({ ...d, page: { ...d.page, pageNumbers } }))}
+        />
+        <EditBar
+          onUndo={unselected(history.undo)}
+          onRedo={unselected(history.redo)}
+          onDelete={canDelete ? unselected(() => update((d) => deleteItem(d, selection.id))) : null}
         />
         <figure>
           <EditablePage
