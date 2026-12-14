@@ -8,6 +8,7 @@ import type { Variation } from "../../core/layout/options";
 import { settlePicture } from "../../core/layout/question";
 import { selectionBox } from "../../core/layout/selection";
 import { Slider } from "../components/Slider";
+import { DemoNotice } from "../document/DemoNotice";
 import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
 import type { UpdateDocument } from "../document/useLibrary";
@@ -41,9 +42,10 @@ interface Props {
   id: string;
   document: StudioDocument;
   onUpdate: UpdateDocument;
+  onOpenHandwriting(): void;
 }
 
-export function StudioPage({ id, document, onUpdate }: Props) {
+export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props) {
   const { scene, profile, error } = useScene(document);
   const [stored, setView] = useState<View>({ documentId: id, ...START });
   if (!profile || !scene) return <p className={error ? "notice notice-error" : "notice"}>{error ?? "טוען…"}</p>;
@@ -73,6 +75,7 @@ export function StudioPage({ id, document, onUpdate }: Props) {
   const emptyBreak = breakOfEmptyPage(scene.pages, current);
   return (
     <div className="studio">
+      <DemoNotice profile={profile} onOpenHandwriting={onOpenHandwriting} />
       <section className="panel studio-controls">
         <ExportButtons scene={scene} />
         <Inspector

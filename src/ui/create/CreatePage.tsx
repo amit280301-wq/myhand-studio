@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { StudioDocument } from "../../core/document/document";
 import { addQuestion, appendImage, moveImage, moveQuestion, removeImage, removeQuestion, replaceImage, updateQuestion } from "../../core/document/questions";
 import { applyStyle } from "../../core/style/pageStyle";
+import { DemoNotice } from "../document/DemoNotice";
 import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
 import { ScenePreview } from "../document/ScenePreview";
@@ -16,9 +17,10 @@ interface Props {
   document: StudioDocument;
   homework: HomeworkState;
   onUpdate: UpdateDocument;
+  onOpenHandwriting(): void;
 }
 
-export function CreatePage({ document, homework, onUpdate }: Props) {
+export function CreatePage({ document, homework, onUpdate, onOpenHandwriting }: Props) {
   const { scene, profile, error } = useScene(document);
   const { questions } = document;
   const [chosen, setChosen] = useState<string | null>(null);
@@ -32,6 +34,7 @@ export function CreatePage({ document, homework, onUpdate }: Props) {
 
   return (
     <div className="create">
+      {profile && <DemoNotice profile={profile} onOpenHandwriting={onOpenHandwriting} />}
       <div className="create-form">
         <HomeworkPanel
           homework={homework}

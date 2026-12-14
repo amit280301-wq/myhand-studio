@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { CoverageReport } from "../../core/handwriting/coverage";
 import { renameProfile } from "../../core/handwriting/profile";
+import { isPureDemo } from "../../core/handwriting/roster";
 import { exportProfile, importProfile } from "../../core/handwriting/serialize";
 import { downloadFile } from "../components/download";
 import type { Profiles } from "./useProfiles";
@@ -47,8 +48,8 @@ export function ProfileBar({ data, report }: { data: Profiles; report: CoverageR
           </select>
         </label>
         <button onClick={() => setDialog("create")}>חדש</button>
-        <button onClick={() => setDialog("rename")}>שינוי שם</button>
-        <button onClick={() => setDialog("delete")}>מחיקה</button>
+        <button disabled={data.isFallback} onClick={() => setDialog("rename")}>שינוי שם</button>
+        <button disabled={data.isFallback} onClick={() => setDialog("delete")}>מחיקה</button>
         <span className="spacer" />
         {!data.hasDemo && <button onClick={data.addDemo}>הוספת כתב לדוגמה</button>}
         <button onClick={() => fileInput.current?.click()}>ייבוא JSON</button>
@@ -78,10 +79,10 @@ export function ProfileBar({ data, report }: { data: Profiles; report: CoverageR
       {importError && <p className="notice notice-error" role="alert">{importError}</p>}
 
       <div className="profile-row status-row">
-        {active.isDemo && <span className="badge">כתב לדוגמה</span>}
+        {isPureDemo(active) && <span className="badge">דמו</span>}
         <span>
-          {counts.demo > 0 && counts.partial + counts.complete === 0
-            ? "זה לא הכתב שלך. כל תו שתוסיפו יחליף את הדוגמה שלו."
+          {isPureDemo(active)
+            ? "זה לא הכתב שלך. התו הראשון שתוסיפו יפתח פרופיל חדש משלך, והדוגמה תשלים רק את מה שחסר."
             : `${counts.complete} מתוך ${total} תווים מוכנים`}
         </span>
         {counts.missing > 0 && <span className="warning-text">{counts.missing} תווים חסרים בפרופיל וייכתבו בכתב הדוגמה</span>}

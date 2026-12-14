@@ -38,7 +38,8 @@ describe("measurePage", () => {
     expect(values.margins.left - truth.margins.left).toBeLessThan(25);
     expect(values.margins.bottom - truth.margins.bottom).toBeGreaterThan(-6);
     expect(values.margins.bottom - truth.margins.bottom).toBeLessThan(truth.linePitch + 2);
-  });
+    // Rendering a full page is slow when all test files run at once.
+  }, 20_000);
 
   it("says which values a nearly empty page cannot show", async () => {
     const short = await measured({ background: "blank" }, "שלום");

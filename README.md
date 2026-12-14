@@ -1,6 +1,6 @@
 # MyHand Studio
 
-A local, single-user web app that turns typed Hebrew, English and math into A4 PDFs in my own handwriting. See [SPEC.md](SPEC.md) for the plan.
+A web app that turns typed Hebrew, English and math into A4 PDFs in your own handwriting. It runs entirely in the browser. See [SPEC.md](SPEC.md) for the plan.
 
 **Status: Phase 7.** All three tabs work: "הכתב שלי" (handwriting), "יצירת מסמך" (questions cut from a PDF or pasted, answers, page style) and "סטודיו" (editing on the page, export).
 
@@ -16,7 +16,17 @@ npm test
 npm run typecheck
 ```
 
+## Hosting
+`npm run build`, then serve `dist/` from any static host. Asset paths are relative (`base: "./"`), so it works from the root of a site or from any folder, with no server code or rewrite rules.
+
+- Use HTTPS (or `localhost`): the app needs a secure context. Opening `index.html` from disk does not work.
+- The host must serve `.mjs` as JavaScript (the PDF reader's worker).
+- Handwriting and documents stay in each visitor's own browser; nothing is uploaded.
+- `tests/publicBuild.test.ts` keeps personal files out of `src/` and `public/`.
+
 ## Adding handwriting
+Until there is a profile, a built-in demo handwriting is used. It is not saved, and the first character you add starts a profile of your own.
+
 - **Draw:** choose a character and write it 5 times with a pen, finger or mouse.
 - **Calibration sheet:** download the PDF, fill it in on the iPad or on paper, upload the PDF, scan or photo, then review what was read.
 

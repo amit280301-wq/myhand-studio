@@ -68,6 +68,11 @@ button.danger { background: var(--error); border-color: var(--error); color: #ff
 .notice-warning { background: var(--warn-soft); display: grid; gap: 8px; }
 .warning-text { color: var(--warn); }
 .badge { padding: 1px 10px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); font-weight: 600; }
+/* A full row above the two columns. */
+.demo-notice {
+  grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  padding: 4px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 0.93rem;
+}
 
 .handwriting { display: grid; gap: 12px; }
 .profile-bar { display: grid; gap: 8px; padding: 10px 16px; }

@@ -33,12 +33,12 @@ export function App() {
         </nav>
       </header>
       {/* A new key makes everything load again. */}
-      <Main key={restored} tab={tab} onRestored={() => setRestored((n) => n + 1)} />
+      <Main key={restored} tab={tab} onOpenHandwriting={() => setTab("handwriting")} onRestored={() => setRestored((n) => n + 1)} />
     </div>
   );
 }
 
-function Main({ tab, onRestored }: { tab: TabId; onRestored(): void }) {
+function Main({ tab, onOpenHandwriting, onRestored }: { tab: TabId; onOpenHandwriting(): void; onRestored(): void }) {
   // Shared by the "create" and "studio" tabs.
   const { library, error } = useLibrary();
   // Here, so that the PDF stays open while looking at another tab.
@@ -50,8 +50,12 @@ function Main({ tab, onRestored }: { tab: TabId; onRestored(): void }) {
       {tab !== "handwriting" && library && (
         <>
           <DocumentBar library={library} onRestored={onRestored} />
-          {tab === "create" && <CreatePage document={library.active.document} homework={homework} onUpdate={library.update} />}
-          {tab === "studio" && <StudioPage id={library.active.id} document={library.active.document} onUpdate={library.update} />}
+          {tab === "create" && (
+            <CreatePage document={library.active.document} homework={homework} onUpdate={library.update} onOpenHandwriting={onOpenHandwriting} />
+          )}
+          {tab === "studio" && (
+            <StudioPage id={library.active.id} document={library.active.document} onUpdate={library.update} onOpenHandwriting={onOpenHandwriting} />
+          )}
         </>
       )}
     </main>

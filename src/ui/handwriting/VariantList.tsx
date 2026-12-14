@@ -6,7 +6,8 @@ const SOURCE_LABELS: Record<GlyphVariant["source"], string> = { demo: "דוגמ�
 interface Props {
   char: string;
   variants: readonly GlyphVariant[];
-  onDelete(id: string): void;
+  /** null: these variants cannot be deleted. */
+  onDelete: ((id: string) => void) | null;
 }
 
 export function VariantList({ char, variants, onDelete }: Props) {
@@ -27,9 +28,11 @@ export function VariantList({ char, variants, onDelete }: Props) {
             <li key={variant.id} className="tile">
               <GlyphView variant={variant} />
               <small>{SOURCE_LABELS[variant.source]}</small>
-              <button className="tile-delete" aria-label={`מחיקת גרסה ${i + 1} של ${char}`} onClick={() => onDelete(variant.id)}>
-                ×
-              </button>
+              {onDelete && (
+                <button className="tile-delete" aria-label={`מחיקת גרסה ${i + 1} של ${char}`} onClick={() => onDelete(variant.id)}>
+                  ×
+                </button>
+              )}
             </li>
           ))}
         </ul>

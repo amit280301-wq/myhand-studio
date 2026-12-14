@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { coverageReport } from "../../core/handwriting/coverage";
-import { addVariants, removeVariant } from "../../core/handwriting/profile";
+import { removeVariant } from "../../core/handwriting/profile";
 import { CalibrationPanel } from "./CalibrationPanel";
 import { CapturePad } from "./CapturePad";
 import { CharPicker } from "./CharPicker";
@@ -16,7 +16,7 @@ export function HandwritingPage() {
   const [char, setChar] = useState("א");
   if (!data) return <p className={error ? "notice notice-error" : "notice"}>{error ?? "טוען…"}</p>;
 
-  const { active, update } = data;
+  const { active, target, update } = data;
   const report = coverageReport(active);
   return (
     <div className="handwriting">
@@ -36,22 +36,22 @@ export function HandwritingPage() {
           <section className="panel editor">
             <CapturePad
               // A new character or profile starts with an empty pad.
-              key={`${active.id}/${char}`}
+              key={`${target.id}/${char}`}
               char={char}
-              onSave={(variant) => update((p, now) => addVariants(p, [{ char, variant }], now))}
+              onSave={(variant) => data.capture([{ char, variant }])}
             />
             <VariantList
               char={char}
               variants={active.glyphs[char] ?? []}
-              onDelete={(id) => update((p, now) => removeVariant(p, char, id, now))}
+              onDelete={data.isFallback ? null : (id) => update((p, now) => removeVariant(p, char, id, now))}
             />
           </section>
         </div>
       ) : (
         <CalibrationPanel
-          key={active.id}
-          profileName={active.name}
-          onSave={(glyphs) => update((p, now) => addVariants(p, glyphs, now))}
+          key={target.id}
+          profileName={target.name}
+          onSave={data.capture}
         />
       )}
     </div>

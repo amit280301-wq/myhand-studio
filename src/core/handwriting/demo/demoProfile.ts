@@ -7,7 +7,7 @@ import { TARGET_VARIANTS, type GlyphVariant, type HandwritingProfile, type Strok
 import { MATH_SHAPES } from "./mathShapes";
 import { DEMO_SHAPES } from "./shapes";
 
-export const DEMO_PROFILE_NAME = "כתב לדוגמה";
+export const DEMO_PROFILE_NAME = "כתב יד לדוגמה (דמו)";
 const DEMO_SEED = 20240;
 const SHAPES: Readonly<Record<string, string>> = { ...DEMO_SHAPES, ...MATH_SHAPES };
 const SAMPLE_STEP = 0.06;
