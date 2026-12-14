@@ -3,14 +3,14 @@ import { array, date, number, object, string } from "../validate";
 import { buildVariant } from "./normalize";
 import { PROFILE_VERSION, type GlyphVariant, type HandwritingProfile, type Stroke, type VariantSource } from "./types";
 
-const FORMAT = "myhand-profile";
+export const PROFILE_FORMAT = "myhand-profile";
 
 export type ImportResult =
   | { ok: true; profile: HandwritingProfile }
   | { ok: false; error: string };
 
 export function exportProfile(profile: HandwritingProfile): string {
-  return JSON.stringify({ format: FORMAT, version: PROFILE_VERSION, profile });
+  return JSON.stringify({ format: PROFILE_FORMAT, version: PROFILE_VERSION, profile });
 }
 
 /** Parses and checks an exported profile. Derived fields (box, advance) are recomputed. */
@@ -24,7 +24,7 @@ export function importProfile(json: string): ImportResult {
 
 function parseFile(data: unknown): HandwritingProfile {
   const file = object(data, "file");
-  if (file.format !== FORMAT) throw new Error("not a MyHand profile file");
+  if (file.format !== PROFILE_FORMAT) throw new Error("not a MyHand profile file");
   if (file.version !== PROFILE_VERSION) throw new Error(`unsupported profile version: ${String(file.version)}`);
   return parseProfile(file.profile);
 }

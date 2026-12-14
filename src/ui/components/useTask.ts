@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 export function useTask(failure: string): {
   busy: boolean;
   error: string | null;
+  clearError(): void;
   run<T>(job: () => Promise<T>, onDone: (result: T) => void): void;
 } {
   const [busy, setBusy] = useState(false);
@@ -27,5 +28,6 @@ export function useTask(failure: string): {
     },
     [failure],
   );
-  return { busy, error, run };
+  const clearError = useCallback(() => setError(null), []);
+  return { busy, error, clearError, run };
 }

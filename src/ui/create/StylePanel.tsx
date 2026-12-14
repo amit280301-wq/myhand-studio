@@ -45,7 +45,7 @@ export function StylePanel({ onApply }: { onApply(style: StyleValues): void }) {
   const style = [...BUILT_IN_STYLES, ...styles].find(({ id }) => id === selected);
 
   return (
-    <section className="panel create-section">
+    <section className="panel create-section" id="page-style">
       <div className="section-head">
         <h2>סגנון עמוד</h2>
         <FileButton label={busy ? "רגע…" : "לימוד מדף לדוגמה"} accept={IMAGE_OR_PDF} disabled={busy} onFile={measure} />

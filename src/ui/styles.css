@@ -308,3 +308,45 @@ button.icon { min-height: 30px; width: 32px; padding: 0; color: var(--muted); }
 .crop-box-large { max-height: 460px; }
 .studio-text select { font-weight: 600; }
 .question-options:empty { display: none; }
+
+.header-actions { display: flex; gap: 8px; margin-inline-start: auto; }
+.app-main > .notice, .app-main > div > .notice { margin-bottom: 12px; }
+button.link { border-color: transparent; background: none; color: var(--accent); text-decoration: underline; }
+
+/* Getting started */
+.welcome { max-width: 860px; margin: 5vh auto 0; display: grid; gap: 24px; }
+.welcome-intro { display: grid; gap: 10px; text-align: center; }
+.welcome-intro h2 { font-size: 1.9rem; line-height: 1.25; }
+.welcome-intro p { max-width: 620px; margin: 0 auto; font-size: 1.07rem; }
+.welcome-intro .welcome-private { color: var(--ok); font-weight: 600; }
+.welcome-choices { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; }
+.welcome-choices .panel { display: grid; gap: 12px; align-content: start; justify-items: start; padding: 20px; }
+.welcome-choices h3 { font-size: 1.15rem; }
+.welcome-choices .notice { width: 100%; }
+.welcome-main { border: 2px solid var(--accent); }
+.welcome-main .file-button { min-height: 46px; padding: 6px 20px; background: var(--accent); color: #fff; }
+.welcome-main .file-button:hover, .welcome-main .file-button:focus-within { background: var(--ink); }
+.welcome-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.guide-progress { display: flex; align-items: center; gap: 10px; margin-inline-end: auto; color: var(--muted); }
+.guide-progress progress { width: 140px; height: 8px; accent-color: var(--accent); }
+.guide-bar { display: grid; gap: 6px; margin-bottom: 12px; border-color: var(--accent); }
+.guide-head { display: flex; align-items: center; }
+.guide-bar ul { list-style: disc; padding-inline-start: 20px; color: var(--muted); }
+.guide-action { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+@media (max-width: 1000px) {
+  .app-header { height: auto; flex-wrap: wrap; gap: 6px 16px; padding-top: 8px; }
+  .tabs button { min-height: 42px; }
+}
+@media (max-width: 600px) {
+  .app-header { padding-inline: 12px; }
+  .app-main { padding-inline: 12px; }
+  .header-actions { order: 1; width: 100%; margin: 0; flex-wrap: wrap; }
+  .header-actions > * { flex: 1; padding-inline: 8px; font-size: 0.88rem; }
+  .tabs { order: 2; width: 100%; }
+  .tabs button { flex: 1; padding: 0 6px; }
+  .welcome { margin-top: 12px; gap: 16px; }
+  .welcome-intro h2 { font-size: 1.5rem; }
+  .welcome-choices { grid-template-columns: minmax(0, 1fr); }
+  .welcome-main .file-button { width: 100%; padding-inline: 8px; }
+}

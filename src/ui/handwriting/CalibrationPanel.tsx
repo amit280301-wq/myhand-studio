@@ -101,7 +101,7 @@ export function CalibrationPanel({ profileName, onSave }: Props) {
 
   return (
     <div className="calibration">
-      <section className="panel">
+      <section className="panel" id="sheet-download">
         <h2>1. הורדת דף ריק</h2>
         <p>בכל דף יש חמש משבצות לכל תו. אפשר להדפיס, או לפתוח באייפד ולכתוב עם Apple Pencil.</p>
         <fieldset className="checks">
@@ -122,7 +122,7 @@ export function CalibrationPanel({ profileName, onSave }: Props) {
         </button>
       </section>
 
-      <section className="panel">
+      <section className="panel" id="sheet-upload">
         <h2>2. העלאת הדף המלא</h2>
         <p>PDF מהאייפד, סריקה או צילום. ארבעת הריבועים השחורים בפינות צריכים להיראות בתמונה.</p>
         <label className={`dropzone${busy ? " is-busy" : ""}`}>

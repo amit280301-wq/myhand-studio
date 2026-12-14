@@ -1,3 +1,4 @@
+import { isPureDemo } from "../handwriting/roster";
 import { parseProfile } from "../handwriting/serialize";
 import type { HandwritingProfile } from "../handwriting/types";
 import { patchEdit, type Edits, type LabelMark } from "../layout/edits";
@@ -12,7 +13,7 @@ import type { SavedDocument } from "./library";
 import { upgradeDocument } from "./migrate";
 import type { Question, QuestionImage } from "./questions";
 
-const FORMAT = "myhand-workspace";
+export const WORKSPACE_FORMAT = "myhand-workspace";
 /**
  * Bump when the file changes. Version 1 had documents with a single question, and version 2 questions
  * with a single picture; `upgradeDocument` converts them.
@@ -29,11 +30,18 @@ export interface Workspace {
   activeDocumentId: string | null;
 }
 
+/** True while there is only what the app itself put there, so that a backup can replace it without asking. */
+export const isUntouched = ({ profiles, pageStyles, documents }: Workspace): boolean =>
+  profiles.every(isPureDemo) &&
+  pageStyles.length === 0 &&
+  documents.length <= 1 &&
+  documents.every(({ createdAt, updatedAt }) => createdAt === updatedAt);
+
 export type WorkspaceResult = { ok: true; workspace: Workspace } | { ok: false; error: string };
 
 /** One JSON file, with pictures as base64. */
 export const exportWorkspace = (workspace: Workspace, now: string): string =>
-  JSON.stringify({ format: FORMAT, version: VERSION, createdAt: now, workspace }, (_, value: unknown) =>
+  JSON.stringify({ format: WORKSPACE_FORMAT, version: VERSION, createdAt: now, workspace }, (_, value: unknown) =>
     value instanceof Uint8Array ? toBase64(value) : value,
   );
 
@@ -48,7 +56,7 @@ export function importWorkspace(json: string): WorkspaceResult {
 
 function parseFile(data: unknown): Workspace {
   const file = object(data, "file");
-  if (file.format !== FORMAT) throw new Error("not a MyHand backup file");
+  if (file.format !== WORKSPACE_FORMAT) throw new Error("not a MyHand backup file");
   if (!READABLE.includes(file.version)) throw new Error(`unsupported backup version: ${String(file.version)}`);
   const workspace = object(file.workspace, "workspace");
   const profiles = list(workspace.profiles, "profiles", parseProfile);

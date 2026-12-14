@@ -8,11 +8,10 @@ import { ProfileBar } from "./ProfileBar";
 import { useProfiles } from "./useProfiles";
 import { VariantList } from "./VariantList";
 
-type Mode = "draw" | "sheet";
+export type Mode = "draw" | "sheet";
 
-export function HandwritingPage() {
+export function HandwritingPage({ mode, onMode }: { mode: Mode; onMode(mode: Mode): void }) {
   const { data, error } = useProfiles();
-  const [mode, setMode] = useState<Mode>("draw");
   const [char, setChar] = useState("א");
   if (!data) return <p className={error ? "notice notice-error" : "notice"}>{error ?? "טוען…"}</p>;
 
@@ -23,10 +22,10 @@ export function HandwritingPage() {
       <ProfileBar data={data} report={report} />
       {error && <p className="notice notice-error">{error}</p>}
       <div className="segmented" role="tablist" aria-label="דרך הוספת תווים">
-        <button role="tab" aria-selected={mode === "draw"} onClick={() => setMode("draw")}>
+        <button role="tab" aria-selected={mode === "draw"} onClick={() => onMode("draw")}>
           ציור תו אחר תו
         </button>
-        <button role="tab" aria-selected={mode === "sheet"} onClick={() => setMode("sheet")}>
+        <button role="tab" aria-selected={mode === "sheet"} onClick={() => onMode("sheet")}>
           דף כיול
         </button>
       </div>

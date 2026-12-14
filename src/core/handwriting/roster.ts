@@ -27,6 +27,16 @@ export const activeProfile = ({ stored, activeId }: Roster): HandwritingProfile 
 export const isPureDemo = (profile: HandwritingProfile): boolean =>
   profile.isDemo && Object.values(profile.glyphs).every((variants) => variants.every(({ source }) => source === "demo"));
 
+/** Adds a profile and makes it active. One that is already there is kept, and the new one gets `newId`. */
+export function addProfile(
+  roster: Roster,
+  profile: HandwritingProfile,
+  newId: string,
+): { roster: Roster; added: HandwritingProfile } {
+  const added = roster.stored.some(({ id }) => id === profile.id) ? { ...profile, id: newId } : profile;
+  return { roster: { stored: [...roster.stored, added], activeId: added.id }, added };
+}
+
 /** The profile that captured strokes go to: the active one or, if that is the demo, a new one. */
 export function captureTarget(roster: Roster, newId: string, now: string): HandwritingProfile {
   const active = activeProfile(roster);

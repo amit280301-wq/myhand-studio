@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { completeDemoProfile, createDemoProfile } from "../../core/handwriting/demo/demoProfile";
 import { createProfile } from "../../core/handwriting/profile";
-import { DEMO_ID, activeProfile, capture, captureTarget, type CapturedGlyph, type Roster } from "../../core/handwriting/roster";
+import { DEMO_ID, activeProfile, addProfile, capture, captureTarget, type CapturedGlyph, type Roster } from "../../core/handwriting/roster";
 import type { HandwritingProfile } from "../../core/handwriting/types";
 import * as store from "../../infra/profileStore";
 
@@ -55,13 +55,8 @@ export function useProfiles(): { data: Profiles | null; error: string | null } {
 
   const current = (): Roster => latest.current ?? state;
   const add = (profile: HandwritingProfile): void => {
-    const { stored } = current();
-    const unique = stored.some((p) => p.id === profile.id) ? { ...profile, id: crypto.randomUUID() } : profile;
-    apply(
-      { stored: [...stored, unique], activeId: unique.id },
-      store.saveProfile(unique),
-      store.saveActiveId(unique.id),
-    );
+    const { roster, added } = addProfile(current(), profile, crypto.randomUUID());
+    apply(roster, store.saveProfile(added), store.saveActiveId(added.id));
   };
   const active = activeProfile(state);
   const isFallback = state.stored.length === 0;

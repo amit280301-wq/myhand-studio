@@ -30,7 +30,9 @@ Until there is a profile, a built-in demo handwriting is used. It is not saved, 
 - **Draw:** choose a character and write it 5 times with a pen, finger or mouse.
 - **Calibration sheet:** download the PDF, fill it in on the iPad or on paper, upload the PDF, scan or photo, then review what was read.
 
-Profiles are stored in this browser only (IndexedDB). Use "ייצוא JSON" for one profile, or "גיבוי הכול" in the document bar for all profiles, page styles and documents.
+Profiles are stored in this browser only (IndexedDB). Use "ייצוא JSON" for one profile, or "גיבוי / ייצוא הכל" in the header for all profiles, page styles and documents.
+
+Each site address has its own storage. To move from a local copy to the public site, export a full backup there and choose "כבר יש לי פרופיל" (or "שחזור מגיבוי") here; a single-profile JSON works too. New visitors get a short guide, which "איך מתחילים?" reopens.
 
 ## Layout
 - `src/core`: pure TypeScript, no React, DOM or storage.
