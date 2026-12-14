@@ -261,6 +261,8 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent);
 .studio-pages figcaption { margin-top: 6px; text-align: center; color: var(--muted); font-size: 0.88rem; }
 .page-bar { width: 100%; max-width: 794px; display: grid; gap: 8px; padding: 10px 12px; }
 .edit-bar { width: 100%; max-width: 794px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Below the top edge of the list, so that no page shows above it. */
+.create .edit-bar { position: sticky; top: 0; z-index: 1; padding-block: 6px; background: var(--page); }
 .edit-bar button { min-height: 30px; padding: 2px 10px; font-size: 0.88rem; }
 .page-thumbs { display: flex; gap: 8px; overflow-x: auto; padding: 2px; }
 .page-thumbs button { flex: none; width: 52px; min-height: 0; padding: 3px; display: grid; justify-items: center; gap: 2px; line-height: 1.2; }
@@ -314,6 +316,22 @@ button.icon { min-height: 30px; width: 32px; padding: 0; color: var(--muted); }
 .header-actions { display: flex; gap: 8px; margin-inline-start: auto; }
 .app-main > .notice, .app-main > div > .notice { margin-bottom: 12px; }
 button.link { border-color: transparent; background: none; color: var(--accent); text-decoration: underline; }
+
+/* The prompt for a chat AI */
+.ai-prompt {
+  width: min(760px, calc(100vw - 24px)); max-height: calc(100dvh - 48px); padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit;
+}
+.ai-prompt[open] { display: flex; }
+.ai-prompt:focus { outline: none; }
+.ai-prompt::backdrop { background: #1d243366; }
+.ai-prompt-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; padding: 16px 20px; }
+.ai-prompt-text {
+  flex: 0 1 auto; min-height: 120px; margin: 0; padding: 12px 14px; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--line); border-radius: 8px; background: #fdfdff;
+  font: 0.88rem/1.6 Consolas, "Cousine", "Courier New", monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; text-align: right;
+}
 
 /* Getting started */
 .welcome { max-width: 860px; margin: 5vh auto 0; display: grid; gap: 24px; }

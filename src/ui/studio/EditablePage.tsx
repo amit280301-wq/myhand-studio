@@ -21,8 +21,8 @@ interface Props {
   label: string;
   selection: Selection | null;
   onSelect(selection: Selection | null): void;
-  /** Adds to the item's place and multiplies its size. */
-  onMove(id: string, move: ItemEdit): void;
+  /** Adds to the item's place and multiplies its size. Without it, words can only be selected. */
+  onMove?(id: string, move: ItemEdit): void;
 }
 
 type Pair = readonly [x: number, y: number];
@@ -49,7 +49,7 @@ const HANDLE = 8;
 const CLICK_JITTER = 2;
 const ARROWS: Readonly<Record<string, Pair>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
-/** A page on which items can be selected, dragged and resized. Nothing changes in the document until the pointer is released. */
+/** A page on which items can be selected and, with `onMove`, dragged and resized. Nothing changes in the document until the pointer is released. */
 export function EditablePage({ page, ink, images, label, selection, onSelect, onMove }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const [stored, setDrag] = useState<Drag | null>(null);
@@ -69,6 +69,7 @@ export function EditablePage({ page, ink, images, label, selection, onSelect, on
   const begin = (event: PointerEvent<SVGSVGElement>): void => {
     if (event.button !== 0) return;
     const from = pointOf(event);
+    if (!onMove) return void select(hitTest(page, ...from));
     const start = (mode: Drag["mode"], id: string, box: Box, again: boolean): void => {
       svg.current!.setPointerCapture(event.pointerId);
       setDrag({ mode, id, box, from, to: from, moved: false, again, page, done: false });
@@ -90,7 +91,7 @@ export function EditablePage({ page, ink, images, label, selection, onSelect, on
     if (!drag || drag.done) return;
     if (drag.moved) {
       setDrag({ ...drag, done: true });
-      onMove(drag.id, moveOf(drag));
+      onMove?.(drag.id, moveOf(drag));
       return;
     }
     setDrag(null);
@@ -99,8 +100,7 @@ export function EditablePage({ page, ink, images, label, selection, onSelect, on
     if (leaf) select(leaf);
   };
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (!selection) return;
-    if (event.key === "Escape") return onSelect(null);
+    if (!selection || !onMove) return;
     const arrow = ARROWS[event.key];
     if (!arrow) return;
     event.preventDefault();
@@ -127,6 +127,7 @@ export function EditablePage({ page, ink, images, label, selection, onSelect, on
         onPointerUp: end,
         onPointerCancel: () => setDrag(null),
         onDoubleClick: (event) => {
+          if (!onMove) return;
           const leaf = hitTest(page, ...pointOf(event));
           if (leaf) onSelect({ id: leaf, leaf });
         },
@@ -136,9 +137,11 @@ export function EditablePage({ page, ink, images, label, selection, onSelect, on
       {frame && (
         <g className="selection">
           <rect className="selection-box" x={frame.minX} y={frame.minY} width={frame.maxX - frame.minX} height={frame.maxY - frame.minY} rx={2} />
-          <rect className="selection-handle" data-handle x={frame.minX - HANDLE / 2} y={frame.maxY - HANDLE / 2} width={HANDLE} height={HANDLE} rx={2}>
-            <title>גרירה לשינוי גודל</title>
-          </rect>
+          {onMove && (
+            <rect className="selection-handle" data-handle x={frame.minX - HANDLE / 2} y={frame.maxY - HANDLE / 2} width={HANDLE} height={HANDLE} rx={2}>
+              <title>גרירה לשינוי גודל</title>
+            </rect>
+          )}
         </g>
       )}
     </PageView>

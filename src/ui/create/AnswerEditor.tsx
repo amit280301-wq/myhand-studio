@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { PAGE_BREAK, nextSectionLabel, type SectionStyle } from "../../core/layout/blocks";
+import { AiPromptButton } from "../AiPromptPanel";
 import { STOCHASTIC_SAMPLE } from "../document/sampleText";
 
 interface Props {
@@ -60,6 +61,7 @@ export function AnswerEditor({ text, active, onChange }: Props) {
             + מעבר עמוד
           </button>
           {text.trim() === "" && <button onClick={loadSample}>דוגמה: מודלים סטוכסטיים</button>}
+          <AiPromptButton className="link" />
         </div>
       )}
     </div>

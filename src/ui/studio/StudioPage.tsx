@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { layoutStudioDocument, type StudioDocument } from "../../core/document/document";
-import { deleteItem } from "../../core/document/deleteItem";
 import { breakOfEmptyPage, withBlankPage, withBreakBefore, withoutBreak } from "../../core/document/pageBreaks";
 import { questionWith, updateQuestion } from "../../core/document/questions";
 import { moveItem, type Edits, type ItemEdit } from "../../core/layout/edits";
@@ -12,14 +11,14 @@ import { Slider } from "../components/Slider";
 import { DemoNotice } from "../document/DemoNotice";
 import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
-import type { UpdateDocument } from "../document/useLibrary";
 import { useScene } from "../document/useScene";
+import { editActions } from "./editActions";
 import { EditBar } from "./EditBar";
 import { EditablePage, type Selection } from "./EditablePage";
 import { ExportButtons } from "./ExportButtons";
 import { Inspector } from "./Inspector";
 import { PageBar } from "./PageBar";
-import { useHistory } from "./useHistory";
+import type { DocumentHistory } from "./useHistory";
 
 const VARIATION_LABELS: readonly (readonly [keyof Variation, string])[] = [
   ["size", "גודל"],
@@ -44,13 +43,12 @@ interface View {
 interface Props {
   id: string;
   document: StudioDocument;
-  onUpdate: UpdateDocument;
+  history: DocumentHistory;
   onOpenHandwriting(): void;
 }
 
-export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props) {
+export function StudioPage({ id, document, history, onOpenHandwriting }: Props) {
   const { scene, profile, error } = useScene(document);
-  const history = useHistory(id, onUpdate);
   const [stored, setView] = useState<View>({ documentId: id, ...START });
   if (!profile || !scene) return <p className={error ? "notice notice-error" : "notice"}>{error ?? "טוען…"}</p>;
 
@@ -70,13 +68,6 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
       const edits = itemKind(item) === "image" ? settlePicture(d.edits, layoutStudioDocument(d, profile), item) : d.edits;
       return { ...d, edits: moveItem(edits, item, by) };
     }, `move/${item}`);
-  /** Undo and redo can give the selected id to another item. */
-  const unselected = (action: (() => void) | null): (() => void) | null =>
-    action && (() => {
-      change({ page: current, selection: null });
-      action();
-    });
-  const canDelete = selection !== null && deleteItem(document, selection.id) !== document;
   const { questions } = document;
   const onPage = page.items.map((item) => questionOf(item.id)).find((found) => found !== null);
   const edited =
@@ -176,11 +167,7 @@ export function StudioPage({ id, document, onUpdate, onOpenHandwriting }: Props)
           }
           onPageNumbers={(pageNumbers) => update((d) => ({ ...d, page: { ...d.page, pageNumbers } }))}
         />
-        <EditBar
-          onUndo={unselected(history.undo)}
-          onRedo={unselected(history.redo)}
-          onDelete={canDelete ? unselected(() => update((d) => deleteItem(d, selection.id))) : null}
-        />
+        <EditBar actions={editActions(document, history, selection?.id ?? null, () => change({ page: current, selection: null }))} />
         <figure>
           <EditablePage
             page={page}

@@ -14,3 +14,22 @@ export async function readClipboardImage(): Promise<File | null> {
   }
   return null;
 }
+
+/** Copies text, also where the clipboard API is missing or blocked. `host` is where a temporary field may take the focus. */
+export async function copyText(text: string, host: HTMLElement): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const focused = document.activeElement;
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.readOnly = true;
+    area.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    host.append(area);
+    area.select();
+    const copied = document.execCommand("copy");
+    area.remove();
+    if (focused instanceof HTMLElement) focused.focus();
+    if (!copied) throw new Error("copy failed");
+  }
+}

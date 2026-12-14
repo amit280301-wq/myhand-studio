@@ -9,7 +9,8 @@ import type { Edits } from "../src/core/layout/edits";
 import { itemKind, lineage, withinQuestion } from "../src/core/layout/itemId";
 import { selectionText } from "../src/core/layout/selection";
 import { SAMPLE_TEXT, STOCHASTIC_SAMPLE } from "../src/ui/document/sampleText";
-import { historyKey, shouldHandleDeleteKey } from "../src/ui/studio/keys";
+import { editActions } from "../src/ui/studio/editActions";
+import { historyKey, shouldHandleDeleteKey, shouldHandleHighlightKey } from "../src/ui/studio/keys";
 
 const profile = createDemoProfile("demo", "2026-01-01T00:00:00.000Z");
 const doc = (answer: string, edits: Edits = {}): StudioDocument => ({ ...createDocument(answer), edits });
@@ -117,6 +118,17 @@ describe("keys", () => {
     for (const modifier of ["ctrlKey", "metaKey", "altKey"]) expect(shouldHandleDeleteKey(key("Backspace", { [modifier]: true }))).toBe(false);
   });
 
+  it("H marks, also on a Hebrew keyboard, but not in form fields, with modifiers or while held down", () => {
+    expect(shouldHandleHighlightKey(key("h", { code: "KeyH" }))).toBe(true);
+    expect(shouldHandleHighlightKey(key("H"))).toBe(true);
+    expect(shouldHandleHighlightKey(key("י", { code: "KeyH" }))).toBe(true);
+    expect(shouldHandleHighlightKey(key("ח", { code: "KeyJ" }))).toBe(false);
+    expect(shouldHandleHighlightKey(key("י", { code: "KeyH", repeat: true }))).toBe(false);
+    for (const tagName of ["INPUT", "TEXTAREA", "SELECT"]) expect(shouldHandleHighlightKey(key("י", { code: "KeyH", target: { tagName } }))).toBe(false);
+    expect(shouldHandleHighlightKey(key("h", { target: { tagName: "DIV", isContentEditable: true } }))).toBe(false);
+    for (const modifier of ["ctrlKey", "metaKey", "altKey"]) expect(shouldHandleHighlightKey(key("h", { [modifier]: true }))).toBe(false);
+  });
+
   it("undo and redo, also on a Hebrew keyboard, but not in text fields", () => {
     expect(historyKey(key("z", { ctrlKey: true }))).toBe("undo");
     expect(historyKey(key("ז", { code: "KeyZ", metaKey: true }))).toBe("undo");
@@ -126,6 +138,38 @@ describe("keys", () => {
     expect(historyKey(key("z", { ctrlKey: true, target: { tagName: "TEXTAREA" } }))).toBeNull();
     expect(historyKey(key("z", { ctrlKey: true, target: { tagName: "INPUT", type: "number" } }))).toBeNull();
     expect(historyKey(key("z", { ctrlKey: true, target: { tagName: "INPUT", type: "range" } }))).toBe("undo");
+  });
+});
+
+describe("editActions", () => {
+  const setup = (start: StudioDocument, selected: string | null) => {
+    const state = { document: start, deselected: 0 };
+    const history = { update: (change: (d: StudioDocument) => StudioDocument) => void (state.document = change(state.document)), undo: null, redo: null };
+    return { state, actions: () => editActions(state.document, history, selected, () => void state.deselected++) };
+  };
+
+  it("puts the marker on the selected word and takes it off, keeping the selection", () => {
+    const { state, actions } = setup(doc("אחת שתיים"), "q1/b0/w1");
+    expect(actions().highlighted).toBe(false);
+    actions().onHighlight!();
+    expect(state.document.edits).toEqual({ "q1/b0/w1": { highlight: true } });
+    expect(layoutStudioDocument(state.document, profile).pages[0]!.items.filter(({ kind }) => kind === "highlight")).toHaveLength(1);
+    expect(actions().highlighted).toBe(true);
+    actions().onHighlight!();
+    expect(state.document.edits).toEqual({});
+    expect(state.deselected).toBe(0);
+  });
+
+  it("deletes the selected word and deselects it", () => {
+    const { state, actions } = setup(doc("אחת שתיים"), "q1/b0/w1");
+    actions().onDelete!();
+    expect(state.document.questions[0]!.answer).toBe("אחת");
+    expect(state.deselected).toBe(1);
+  });
+
+  it("offers nothing without a selection, and no marker for pictures", () => {
+    expect(setup(doc("אחת"), null).actions()).toMatchObject({ onDelete: null, onHighlight: null, onDeselect: null });
+    expect(setup(doc("אחת"), "q1/i1").actions().onHighlight).toBeNull();
   });
 });
 

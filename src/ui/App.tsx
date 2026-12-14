@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AiPromptButton } from "./AiPromptPanel";
 import { BackupStatus } from "./backup/BackupStatus";
 import { useBackup } from "./backup/useBackup";
 import { FileButton } from "./components/FileButton";
@@ -12,6 +13,7 @@ import type { Place, TabId } from "./onboarding/steps";
 import { useOnboarding, type Onboarding } from "./onboarding/useOnboarding";
 import { Welcome } from "./onboarding/Welcome";
 import { StudioPage } from "./studio/StudioPage";
+import { useHistory } from "./studio/useHistory";
 
 const TABS: readonly { id: TabId; label: string }[] = [
   { id: "handwriting", label: "הכתב שלי" },
@@ -68,6 +70,7 @@ interface Props {
 function Workspace({ tab, mode, message, onboarding, onOpen, onImported }: Props) {
   // Shared by the "create" and "studio" tabs.
   const { library, error } = useLibrary();
+  const history = useHistory(library?.active.id ?? "", library?.update ?? (() => undefined));
   // Here, so that the PDF stays open while looking at another tab.
   const homework = useHomework();
   const backup = useBackup(library, onImported);
@@ -102,6 +105,7 @@ function Workspace({ tab, mode, message, onboarding, onOpen, onImported }: Props
         </nav>
         <div className="header-actions">
           <button onClick={onboarding.open}>איך מתחילים?</button>
+          <AiPromptButton />
           <button disabled={backup.busy} title="קובץ אחד עם כל הכתבים, סגנונות העמוד והמסמכים" onClick={backup.exportAll}>
             גיבוי / ייצוא הכל
           </button>
@@ -139,10 +143,10 @@ function Workspace({ tab, mode, message, onboarding, onOpen, onImported }: Props
             <>
               <DocumentBar library={library} />
               {tab === "create" && (
-                <CreatePage document={library.active.document} homework={homework} onUpdate={library.update} onOpenHandwriting={openHandwriting} />
+                <CreatePage id={library.active.id} document={library.active.document} homework={homework} history={history} onOpenHandwriting={openHandwriting} />
               )}
               {tab === "studio" && (
-                <StudioPage id={library.active.id} document={library.active.document} onUpdate={library.update} onOpenHandwriting={openHandwriting} />
+                <StudioPage id={library.active.id} document={library.active.document} history={history} onOpenHandwriting={openHandwriting} />
               )}
             </>
           )}

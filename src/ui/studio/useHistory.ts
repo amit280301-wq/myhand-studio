@@ -15,14 +15,17 @@ export interface DocumentHistory {
   redo: (() => void) | null;
 }
 
-/** Undo and redo for the open document, as long as the studio is open. */
+/** Undo and redo for the open document, shared by the tabs that edit it. */
 export function useHistory(documentId: string, onUpdate: UpdateDocument): DocumentHistory {
   const [shown, setShown] = useState<Stored>({ documentId, history: EMPTY_HISTORY });
   // Always the newest, as several changes can come before the next render.
   const latest = useRef(shown);
-  const of = (stored: Stored): History<StudioDocument> => (stored.documentId === documentId ? stored.history : EMPTY_HISTORY);
+  // A picture may finish loading after another document was opened.
+  const open = useRef(documentId);
+  open.current = documentId;
+  const of = (stored: Stored): History<StudioDocument> => (stored.documentId === open.current ? stored.history : EMPTY_HISTORY);
   const store = (history: History<StudioDocument>): void => {
-    latest.current = { documentId, history };
+    latest.current = { documentId: open.current, history };
     setShown(latest.current);
   };
   const go = (step: (history: History<StudioDocument>, current: StudioDocument) => Step<StudioDocument> | null): void =>

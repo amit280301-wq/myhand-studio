@@ -1,31 +1,45 @@
 import { useState } from "react";
 import type { StudioDocument } from "../../core/document/document";
 import { addQuestion, appendImage, moveImage, moveQuestion, removeImage, removeQuestion, replaceImage, updateQuestion } from "../../core/document/questions";
+import { selectionBox } from "../../core/layout/selection";
 import { applyStyle } from "../../core/style/pageStyle";
 import { DemoNotice } from "../document/DemoNotice";
 import { MissingGlyphs } from "../document/MissingGlyphs";
 import { PageSettingsPanel } from "../document/PageSettingsPanel";
 import { ScenePreview } from "../document/ScenePreview";
-import type { UpdateDocument } from "../document/useLibrary";
 import { useScene } from "../document/useScene";
+import type { Selection } from "../studio/EditablePage";
+import { editActions } from "../studio/editActions";
+import { EditBar } from "../studio/EditBar";
+import type { DocumentHistory } from "../studio/useHistory";
 import { HomeworkPanel } from "./HomeworkPanel";
 import { QuestionCard } from "./QuestionCard";
 import { StylePanel } from "./StylePanel";
 import type { HomeworkState } from "./useHomework";
 
 interface Props {
+  id: string;
   document: StudioDocument;
   homework: HomeworkState;
-  onUpdate: UpdateDocument;
+  history: DocumentHistory;
   onOpenHandwriting(): void;
 }
 
-export function CreatePage({ document, homework, onUpdate, onOpenHandwriting }: Props) {
+export function CreatePage({ id, document, homework, history, onOpenHandwriting }: Props) {
   const { scene, profile, error } = useScene(document);
   const { questions } = document;
   const [chosen, setChosen] = useState<string | null>(null);
   const index = Math.max(0, questions.findIndex(({ id }) => id === chosen));
   const active = questions[index]!;
+  const [picked, setPicked] = useState<{ documentId: string; selection: Selection } | null>(null);
+  const select = (selection: Selection | null): void => setPicked(selection && { documentId: id, selection });
+  const selection =
+    picked?.documentId === id && scene?.pages.some((page) => selectionBox(page, picked.selection.id)) ? picked.selection : null;
+  // Changes in the form can give the selected id to another word.
+  const onUpdate: DocumentHistory["update"] = (change, tag) => {
+    select(null);
+    history.update(change, tag);
+  };
 
   const add = (): void => {
     onUpdate(addQuestion);
@@ -49,7 +63,7 @@ export function CreatePage({ document, homework, onUpdate, onOpenHandwriting }: 
             count={questions.length}
             active={question === active}
             onActivate={() => setChosen(question.id)}
-            onChange={(change) => onUpdate((d) => updateQuestion(d, question.id, change))}
+            onChange={(change) => onUpdate((d) => updateQuestion(d, question.id, change), `${Object.keys(change).join()}/${question.id}`)}
             onMove={(by) => onUpdate((d) => moveQuestion(d, question.id, by))}
             onRemove={() => onUpdate((d) => removeQuestion(d, question.id))}
             images={{
@@ -68,12 +82,14 @@ export function CreatePage({ document, homework, onUpdate, onOpenHandwriting }: 
           <h2>הגדרות עמוד</h2>
           <PageSettingsPanel
             page={document.page}
-            onChange={(change) => onUpdate((d) => ({ ...d, page: { ...d.page, ...change } }))}
+            onChange={(change) => onUpdate((d) => ({ ...d, page: { ...d.page, ...change } }), "page")}
           />
         </section>
       </div>
       {scene ? (
-        <ScenePreview scene={scene} />
+        <ScenePreview scene={scene} selection={selection} onSelect={select}>
+          <EditBar actions={editActions(document, history, selection?.id ?? null, () => select(null))} />
+        </ScenePreview>
       ) : (
         <p className={error ? "notice notice-error" : "notice"}>{error ?? "טוען…"}</p>
       )}
